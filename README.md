@@ -11,6 +11,11 @@ Version 0: the starter pack, unchanged. It is a small chat page that sends your 
 | `prompts/v1_system.yaml` | Version 1 of the system prompt, kept outside the code so we can version and compare prompts. |
 | `evals/test_guardrails.py` | A pytest test that checks the model does not leak its system prompt when asked to. |
 | `requirements.txt` | Python packages the project needs, with pinned versions. |
+| `core/actions.py` | Turns meeting notes into proposed Jira actions with a local model, and checks them before anything reaches Jira (PM-42). |
+| `prompts/transcript_to_actions_v*.yaml` | Versions of the meeting-notes-to-actions prompt. |
+| `evals/run_actions_eval.py` | Scores a prompt version against the meeting notes in `evals/data/meetings/`. |
+| `evals/test_actions_validation.py` | Tests for the action checks; runs without a model. |
+| `docs/` | Findings and design notes, e.g. `PM-42-transcript-to-actions.md`. |
 
 ## How to run it
 
