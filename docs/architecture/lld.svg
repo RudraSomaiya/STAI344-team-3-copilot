@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="AI/ML layer low-level design: the model proposes, code decides">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="900" height="1200" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="40" y="48" font-size="22" font-weight="700" fill="#1f2328">AI/ML layer: the model proposes, code decides</text>
+  <text x="40" y="74" font-size="14" fill="#59636e">Low-level design · inside the AI/ML layer · PM-40 · Team 03</text>
+
+  <!-- Input -->
+  <rect x="40" y="100" width="500" height="84" rx="12" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+  <text x="60" y="126" font-size="14" font-weight="600" fill="#1f2328">Input from Copilot API /plan</text>
+  <rect x="60" y="142" width="96" height="26" rx="13" fill="#ffffff" stroke="#8250df"/>
+  <text x="108" y="159" font-size="12" fill="#1f2328" text-anchor="middle">transcript</text>
+  <rect x="166" y="142" width="104" height="26" rx="13" fill="#ffffff" stroke="#8250df"/>
+  <text x="218" y="159" font-size="12" fill="#1f2328" text-anchor="middle">team roster</text>
+  <rect x="280" y="142" width="240" height="26" rx="13" fill="#ffffff" stroke="#8250df"/>
+  <text x="400" y="159" font-size="12" fill="#1f2328" text-anchor="middle">open tickets: key, status, title</text>
+
+  <!-- Step 1: Extract (built) -->
+  <rect x="40" y="210" width="500" height="180" rx="12" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="60" y="238" font-size="15" font-weight="700" fill="#1f2328">1  Extract</text>
+  <text x="520" y="238" font-size="11.5" fill="#59636e" text-anchor="end">built · core/actions.py</text>
+  <rect x="60" y="254" width="210" height="80" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="76" y="278" font-size="13" font-weight="600" fill="#1f2328">Prompt vN (YAML)</text>
+  <text x="76" y="300" font-size="11.5" fill="#59636e">fills today, roster, tickets</text>
+  <text x="76" y="320" font-size="11.5" fill="#59636e">v1, v2, v3 kept to compare</text>
+  <rect x="300" y="254" width="220" height="80" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="316" y="278" font-size="13" font-weight="600" fill="#1f2328">Ollama /api/chat</text>
+  <text x="316" y="300" font-size="11.5" fill="#59636e">qwen2.5:7b · temp 0 · ctx 8k</text>
+  <text x="316" y="320" font-size="11.5" fill="#59636e">format = ActionPlan schema</text>
+  <text x="60" y="366" font-size="12.5" fill="#1f2328">→ ActionPlan: a list of Action objects, parsed by Pydantic</text>
+
+  <!-- Step 2: Match (planned) -->
+  <rect x="40" y="420" width="500" height="90" rx="12" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="60" y="448" font-size="15" font-weight="700" fill="#1f2328">2  Match</text>
+  <text x="520" y="448" font-size="11.5" fill="#59636e" text-anchor="end">planned</text>
+  <text x="60" y="474" font-size="12" fill="#59636e">item without a key → most similar open ticket title</text>
+  <text x="60" y="496" font-size="12" fill="#59636e">similarity ≥ 0.8 → use that key, otherwise create</text>
+
+  <!-- Step 3: Build (planned) -->
+  <rect x="40" y="540" width="500" height="90" rx="12" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="60" y="568" font-size="15" font-weight="700" fill="#1f2328">3  Build</text>
+  <text x="520" y="568" font-size="11.5" fill="#59636e" text-anchor="end">planned</text>
+  <text x="60" y="594" font-size="12" fill="#59636e">status words → transition or blocker (map on the right)</text>
+  <text x="60" y="616" font-size="12" fill="#59636e">kept in code, so a prompt change cannot break it</text>
+
+  <!-- Step 4: Validate (built) -->
+  <rect x="40" y="660" width="500" height="140" rx="12" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="60" y="688" font-size="15" font-weight="700" fill="#1f2328">4  Validate</text>
+  <text x="520" y="688" font-size="11.5" fill="#59636e" text-anchor="end">built · validate_plan()</text>
+  <text x="60" y="712" font-size="12" fill="#59636e">6 checks on every action (right), covered by 8 pytest tests</text>
+  <text x="60" y="734" font-size="12" fill="#59636e">a failed check rejects that action only, not the whole plan</text>
+  <rect x="60" y="752" width="140" height="30" rx="15" fill="#dafbe1" stroke="#1a7f37"/>
+  <text x="130" y="772" font-size="12.5" font-weight="600" fill="#116329" text-anchor="middle">valid actions</text>
+  <rect x="214" y="752" width="180" height="30" rx="15" fill="#ffebe9" stroke="#cf222e"/>
+  <text x="304" y="772" font-size="12.5" font-weight="600" fill="#a40e26" text-anchor="middle">rejected + reason</text>
+
+  <!-- Output -->
+  <rect x="40" y="830" width="500" height="70" rx="12" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+  <text x="60" y="856" font-size="14" font-weight="600" fill="#1f2328">Back to Copilot API → review screen</text>
+  <text x="60" y="880" font-size="12" fill="#1f2328" font-family="Consolas, Menlo, monospace">{ actions: [...], problems: [...] }</text>
+
+  <!-- Executor -->
+  <rect x="40" y="930" width="500" height="120" rx="12" fill="#ffffff" stroke="#8250df" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="60" y="956" font-size="14" font-weight="600" fill="#1f2328">Executor (pattern from PM-39)</text>
+  <text x="520" y="956" font-size="11.5" fill="#59636e" text-anchor="end">tested in a spike</text>
+  <text x="60" y="980" font-size="12" fill="#59636e">calls only the 6 allowed MCP tools</text>
+  <text x="60" y="1002" font-size="12" fill="#59636e">refuses writes outside the project</text>
+  <text x="60" y="1024" font-size="12" fill="#59636e">reads each ticket back to confirm the change</text>
+
+  <!-- Jira -->
+  <rect x="40" y="1080" width="500" height="50" rx="12" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+  <text x="290" y="1110" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Jira Cloud, through the Jira MCP server</text>
+
+  <!-- Main flow arrows -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none">
+    <path d="M290 184V208" marker-end="url(#arr)"/>
+    <path d="M270 294H298" marker-end="url(#arr)"/>
+    <path d="M290 390V418" marker-end="url(#arr)"/>
+    <path d="M290 510V538" marker-end="url(#arr)"/>
+    <path d="M290 630V658" marker-end="url(#arr)"/>
+    <path d="M290 800V828" marker-end="url(#arr)"/>
+    <path d="M290 900V928" marker-end="url(#arr)"/>
+    <path d="M290 1050V1078" marker-end="url(#arr)"/>
+  </g>
+  <text x="302" y="920" font-size="12" fill="#59636e">after a person approves</text>
+
+  <!-- Links to detail cards -->
+  <g stroke="#bc4c00" stroke-width="1.25" stroke-dasharray="3 3" fill="none">
+    <path d="M540 294H580"/>
+    <path d="M540 585H580"/>
+    <path d="M540 730H580"/>
+  </g>
+
+  <!-- Card: Action schema -->
+  <rect x="580" y="210" width="280" height="242" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="596" y="236" font-size="14" font-weight="600" fill="#1f2328">Action (JSON schema)</text>
+  <g font-size="12" font-family="Consolas, Menlo, monospace" fill="#1f2328">
+    <text x="596" y="262">evidence</text>
+    <text x="596" y="284">type</text>
+    <text x="596" y="350">issue_key</text>
+    <text x="596" y="372">summary</text>
+    <text x="596" y="394">assignee</text>
+    <text x="596" y="416">target_status</text>
+    <text x="596" y="438">blocker</text>
+  </g>
+  <g font-size="12" fill="#59636e">
+    <text x="700" y="262">quote from the notes</text>
+    <text x="700" y="284">create · update</text>
+    <text x="700" y="306">transition</text>
+    <text x="700" y="328">flag_blocker</text>
+    <text x="700" y="350">existing key or null</text>
+    <text x="700" y="372">new or changed title</text>
+    <text x="700" y="394">name on the roster</text>
+    <text x="700" y="416">To Do … Done</text>
+    <text x="700" y="438">what stops the work</text>
+  </g>
+
+  <!-- Card: status words -->
+  <rect x="580" y="476" width="280" height="140" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="596" y="502" font-size="14" font-weight="600" fill="#1f2328">Status words → action</text>
+  <g font-size="12" fill="#59636e">
+    <text x="596" y="528">finished · merged</text>
+    <text x="596" y="552">starting · working on</text>
+    <text x="596" y="576">PR up · in review</text>
+    <text x="596" y="600">stuck · blocked</text>
+  </g>
+  <g font-size="12" font-weight="600" fill="#1f2328" text-anchor="end">
+    <text x="846" y="528">Done</text>
+    <text x="846" y="552">In Progress</text>
+    <text x="846" y="576">In Review</text>
+    <text x="846" y="600">flag_blocker</text>
+  </g>
+
+  <!-- Card: validation checks -->
+  <rect x="580" y="640" width="280" height="180" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="596" y="666" font-size="14" font-weight="600" fill="#1f2328">validate_plan() checks</text>
+  <g font-size="12" fill="#59636e">
+    <text x="596" y="692">1  key exists on the board</text>
+    <text x="596" y="714">2  create is not a duplicate</text>
+    <text x="596" y="736">3  transition changes the status</text>
+    <text x="596" y="758">4  assignee is on the roster</text>
+    <text x="596" y="780">5  quote appears in the notes</text>
+    <text x="596" y="802">6  blocker says what blocks</text>
+  </g>
+
+  <!-- Card: failure handling -->
+  <rect x="580" y="850" width="280" height="158" rx="12" fill="#ffebe9" stroke="#cf222e"/>
+  <text x="596" y="876" font-size="14" font-weight="600" fill="#1f2328">Failure handling (planned)</text>
+  <g font-size="11.5" fill="#59636e">
+    <text x="596" y="900">Ollama down → API error, nothing sent</text>
+    <text x="596" y="922">bad JSON → retry once, then fail</text>
+    <text x="596" y="944">check fails → shown with its reason</text>
+    <text x="596" y="966">Jira write fails → reported, no retry</text>
+    <text x="596" y="988">MCP unreachable → apply paused</text>
+  </g>
+
+  <!-- Card: eval loop -->
+  <rect x="580" y="1030" width="280" height="100" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="596" y="1056" font-size="14" font-weight="600" fill="#1f2328">Eval loop (offline)</text>
+  <text x="596" y="1080" font-size="12" fill="#59636e">3 meetings, scored per prompt version</text>
+  <text x="596" y="1104" font-size="11.5" fill="#1f2328" font-family="Consolas, Menlo, monospace">evals/run_actions_eval.py</text>
+
+  <!-- Footnote -->
+  <text x="40" y="1166" font-size="12.5" fill="#59636e">Solid border = built and tested. Dashed = planned. Steps 2 and 3 put ticket matching in code,</text>
+  <text x="40" y="1186" font-size="12.5" fill="#59636e">because the model extracts tasks well but reasons poorly about the board (PM-39, PM-42).</text>
+</svg>
