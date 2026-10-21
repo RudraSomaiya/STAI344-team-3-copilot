@@ -1,0 +1,44 @@
+name: Standup with status updates and a blocker
+date: "2026-10-21"
+source: >
+  Synthetic. Written for this eval from the real board on 21 Oct, because the real meeting
+  summaries contain no status updates or blockers. Replace with a real standup transcript
+  once we record one.
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets:
+  - {key: PM-39, status: In Progress, summary: Jira MCP tool-calling test, assignee: Rudra Somaiya}
+  - {key: PM-40, status: To Do, summary: AI/ML layer HLD + LLD diagrams, assignee: Rudra Somaiya}
+  - {key: PM-41, status: To Do, summary: Feasibility and Eval Plan (Summary), assignee: Rudra Somaiya}
+  - {key: PM-42, status: To Do, summary: Transcript to actions prototype, assignee: Rudra Somaiya}
+  - {key: PM-43, status: To Do, summary: Backend HLD + LLD diagrams, assignee: Dakshya Hegde}
+  - {key: PM-44, status: To Do, summary: Catch up on previous meetings and review Jira backlog, assignee: Arya}
+expected:
+  - type: transition
+    issue_key: PM-39
+    target_status: In Review
+  - type: flag_blocker
+    issue_key: PM-39
+  - type: transition
+    issue_key: PM-42
+    target_status: In Progress
+  - type: transition
+    issue_key: PM-43
+    target_status: In Progress
+  - type: create
+    assignee: Nishi
+    keywords: [[frontend], [diagram, diagrams, hld, lld, architecture]]
+  - type: create
+    assignee: Nishi
+    keywords: [[slides, slide, presentation, deck]]
+  - type: create
+    assignee: Dakshya
+    keywords: [[colab]]
+    optional: true
+transcript: |
+  Standup, Wednesday 21 October
+
+  Rudra: Yesterday I finished the Jira MCP tool-calling test. Create, update and moving to Done all worked, search did not. The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does. Today I'm starting the transcript to actions prototype. After that I'll do the AI/ML HLD and LLD diagrams.
+
+  Dakshya: I'm starting the backend HLD and LLD diagrams today. The model doesn't run on my laptop, so I also need to set up Google Colab.
+
+  Nishi: I'll make the frontend HLD and LLD diagrams for Thursday. Nobody has a ticket for the Thursday presentation, so I'll prepare the slides for it.

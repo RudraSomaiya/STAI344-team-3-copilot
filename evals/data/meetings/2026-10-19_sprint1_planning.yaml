@@ -1,0 +1,64 @@
+name: Sprint 1 planning, idea shortlist
+date: "2026-10-19"
+source: Real meeting summary written by the team.
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets: []
+# keywords: every inner list must have at least one word in the summary (whole words, any case).
+expected:
+  - type: create
+    assignee: Nishi
+    keywords: [[jira], [research, support, points, case]]
+  - type: create
+    assignee: Nishi
+    keywords: [[jira], [extensive, extend, expand, broaden, scope, bigger, features]]
+  - type: create
+    assignee: Rudra
+    keywords: [[gmail], [research, support, points, case]]
+  - type: create
+    assignee: Rudra
+    keywords: [[gmail], [extensive, extend, expand, broaden, scope, bigger, features]]
+  - type: create
+    assignee: null
+    keywords: [[debate, decide, decision, meeting, final]]
+    optional: true
+transcript: |
+  Scrum Sprint 1 - Planning (19/10 to 26/10)
+  Discussion and ranking of both members' ideas for the Copilot project; Gmail copilot and Jira ticket creation copilot made the top-two shortlist, and the final decision will be made tomorrow after a debate.
+  Nishi Kasat's 6 ideas
+
+  * Gmail copilot: Draft mails, schedule calendar events and track deadlines inside Gmail, without having to go to ChatGPT
+  * Calculator copilot: Interpret word problems (interest, profit, budgeting) and calculate them
+  * Data analysis copilot (for initial analysis for ML), document copilot, literature review copilot, travel planning copilot
+
+  Rudra Somaiya's 2 ideas
+
+  * Jira ticket creation copilot: Create and update tickets for the whole week from sprint planning and stand-up transcription
+  * An MCP server exists for Jira; if there is time, a separate team Notetaker tool could be built so that Wispr Flow isn't needed
+  * Study material copilot: Run RAG on notes, PDFs and PPTs to generate summaries and exam questions
+
+  Critique of the ideas
+
+  * Liked the Gmail copilot: IITM internship and assignment deadlines get missed in mail
+  * Calculator copilot rejected: the team wouldn't use it themselves, it is only generation with no tool calling, and LLMs aren't trustworthy at math
+  * Data analysis is necessary but difficult (needs a coding agent); literature review was considered the worst, as it needs a very intelligent LLM
+  * Study material: the LLM doesn't give weightage to concepts, hallucinates with multi-subject content; context limit is also an issue
+
+  Debate and ranking on the Jira idea
+
+  * Nishi Kasat: The team has already learned how to create tickets, the idea feels a bit small
+  * Rudra Somaiya: In a team of 10-20 people, this would automate the formality, and people will focus on ideation
+  * Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it
+  * Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document
+
+  Next Steps
+
+  * (Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail
+  * (Nishi Kasat) Think of and share ways to make the Jira idea more extensive
+  * (Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira
+  * (Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive
+
+  Decisions Taken
+
+  * Top two shortlist: Gmail copilot and Jira ticket creation copilot
+  * The final idea will be chosen tomorrow in a separate long meeting after the stand-up, through a debate
+  * Only this research task will be added to today's tickets

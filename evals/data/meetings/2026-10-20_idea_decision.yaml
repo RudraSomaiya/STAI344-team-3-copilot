@@ -1,0 +1,65 @@
+name: Idea decision, Jira copilot chosen
+date: "2026-10-20"
+source: Real meeting summary written by the team.
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets: []
+expected:
+  - type: create
+    assignee: Nishi
+    keywords: [[frontend, interaction, ui], [diagram, diagrams, hld, lld, architecture, feasibility]]
+  - type: create
+    assignee: Dakshya
+    keywords: [[backend], [diagram, diagrams, hld, lld, architecture, feasibility]]
+  - type: create
+    assignee: Rudra
+    keywords: [[ai, ml], [diagram, diagrams, hld, lld, architecture, feasibility]]
+  - type: create
+    assignee: null
+    keywords: [[present, presentation, thursday, findings]]
+    optional: true
+  - type: create
+    assignee: null
+    keywords: [[ticket, tickets]]
+    optional: true
+transcript: |
+  Discussion 20/10
+  The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.
+
+  Case for Jira Copilot
+
+  * Nishi Kasat argued Jira Copilot has a clearly defined problem: turn meeting discussion into trackable tasks that keep updating.
+  * Gmail Copilot spans too many use cases (summaries, replies, inbox management), and Gmail's Gemini already covers most of it.
+  * Rudra Somaiya added Jira Copilot could auto-move tickets to done from meeting summaries, acting like a project manager assistant.
+  * Other Jira pluses: no privacy concern, measurable output (tickets per meeting), and the course itself is about Jira.
+
+  Case for Gmail Copilot and Jira risks
+
+  * Dakshya Hegde felt Gmail is more useful day to day since people write emails often.
+  * Rudra Somaiya noted email reaches all students and professionals, while Jira serves only software teams.
+  * Jira risks: Atlassian already has a similar AI tool (Rovo), output depends on meeting quality, and manual ticketing takes only about 1 hour.
+  * On-device LLMs don't run on every laptop (Dakshya needed Google Colab), and Gmail via API raises email privacy issues.
+
+  Dakshya Hegde's saved-content idea
+
+  * Dakshya Hegde floated a tool to gather saved reels, screenshots and notes in one place and search them later.
+  * Rudra Somaiya called it a plain RAG over a vector DB, not a Copilot, and hard to run offline on phones.
+  * Group found it too broad and costly, since users would have to manually add items to a separate app.
+
+  Work split and feasibility check
+
+  * Jira provides a pre-built MCP server, so it need not be built from scratch.
+  * UI will be minimal; most work sits in the backend (fetching, tool calling) that merges AI/ML and frontend layers.
+  * Exact features, limits and timeline are still to be figured out as part of the feasibility check.
+
+  Next Steps
+
+  * (Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer
+  * (Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer
+  * (Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer
+  * (Everyone) Create individual Jira tickets for own work
+  * (Everyone) Present diagrams and feasibility findings in the long discussion after Thursday's standup
+
+  Decisions Made
+
+  * The team will build the Jira Board Copilot instead of the Gmail Copilot.
+  * Layer ownership: AI/ML layer to Rudra Somaiya, frontend to Nishi Kasat, backend to Dakshya Hegde.
