@@ -4,6 +4,12 @@ The copilot reads meeting notes, proposes Jira changes, and applies only the one
 
 ## High-level design
 
+![The four parts](../../assets/jira-board-copilot-illustrations/02-copilot-parts.png)
+
+![Nothing reaches Jira until a person approves it](../../assets/jira-board-copilot-illustrations/03-approval-gate.png)
+
+The exact version:
+
 ![High-level design](hld.png)
 
 | Part | Owner | Job |
@@ -14,6 +20,10 @@ The copilot reads meeting notes, proposes Jira changes, and applies only the one
 | Jira MCP server | Atlassian / `mcp-atlassian` | The only path to Jira, limited to 6 tools |
 
 ## Low-level design
+
+![The model guesses; code checks every guess](../../assets/jira-board-copilot-illustrations/04-model-proposes-code-decides.png)
+
+The exact version:
 
 ![Low-level design](lld.png)
 

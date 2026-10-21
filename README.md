@@ -1,5 +1,9 @@
 # Team 03 - AI Copilot
 
+![Jira Board Copilot: meeting talk in, approved tickets out](assets/jira-board-copilot-illustrations/01-notes-to-tickets.png)
+
+We are building the Jira Board Copilot: it reads meeting notes, proposes Jira changes, and applies only the ones a person approves. Design: [docs/architecture](docs/architecture/README.md).
+
 Version 0: the starter pack, unchanged. It is a small chat page that sends your question to a local `llama3` model and shows the answer with latency and token counts. We will build on it from here.
 
 ## What each file does
