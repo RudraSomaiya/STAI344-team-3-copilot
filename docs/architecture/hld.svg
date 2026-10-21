@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 940" width="1000" height="940" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Jira Board Copilot high-level design: meeting notes in, approved Jira changes out">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="940" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="40" y="48" font-size="22" font-weight="700" fill="#1f2328">Jira Board Copilot: meeting notes in, approved Jira changes out</text>
+  <text x="40" y="74" font-size="14" fill="#59636e">High-level design · AI/ML layer in context · PM-40 · Team 03</text>
+
+  <!-- Frontend band -->
+  <rect x="40" y="100" width="920" height="130" rx="12" fill="#ddf4ff"/>
+  <text x="56" y="122" font-size="12" font-weight="700" fill="#0550ae" letter-spacing="1">FRONTEND · NISHI</text>
+  <rect x="120" y="138" width="280" height="68" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+  <text x="260" y="166" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Paste meeting notes</text>
+  <text x="260" y="189" font-size="12.5" fill="#59636e" text-anchor="middle">or a standup transcript</text>
+  <rect x="560" y="138" width="320" height="68" rx="10" fill="#ffffff" stroke="#0969da" stroke-width="1.5"/>
+  <text x="720" y="166" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Review screen</text>
+  <text x="720" y="189" font-size="12.5" fill="#59636e" text-anchor="middle">approve · edit · reject each action</text>
+
+  <!-- Backend band -->
+  <rect x="40" y="270" width="640" height="190" rx="12" fill="#fbefff"/>
+  <text x="56" y="292" font-size="12" font-weight="700" fill="#6639ba" letter-spacing="1">BACKEND · DAKSHYA</text>
+  <rect x="100" y="312" width="520" height="120" rx="10" fill="#ffffff" stroke="#8250df" stroke-width="1.5"/>
+  <text x="360" y="344" font-size="16" font-weight="700" fill="#1f2328" text-anchor="middle">Copilot API</text>
+  <text x="360" y="370" font-size="12.5" fill="#59636e" text-anchor="middle">/plan: notes → proposed actions</text>
+  <text x="360" y="392" font-size="12.5" fill="#59636e" text-anchor="middle">/apply: approved actions → Jira</text>
+  <text x="360" y="414" font-size="12.5" fill="#59636e" text-anchor="middle">one review session per meeting</text>
+
+  <!-- Jira column -->
+  <rect x="720" y="270" width="240" height="410" rx="12" fill="#dafbe1"/>
+  <text x="736" y="292" font-size="12" font-weight="700" fill="#116329" letter-spacing="1">JIRA · ATLASSIAN</text>
+  <rect x="740" y="320" width="200" height="100" rx="10" fill="#ffffff" stroke="#1a7f37" stroke-width="1.5"/>
+  <text x="840" y="352" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Jira MCP server</text>
+  <text x="840" y="376" font-size="12.5" fill="#59636e" text-anchor="middle">mcp-atlassian</text>
+  <text x="840" y="398" font-size="12.5" fill="#59636e" text-anchor="middle">6 allowed tools</text>
+  <rect x="740" y="540" width="200" height="100" rx="10" fill="#ffffff" stroke="#1a7f37" stroke-width="1.5"/>
+  <text x="840" y="572" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Jira Cloud board</text>
+  <text x="840" y="596" font-size="12.5" fill="#59636e" text-anchor="middle">PM project</text>
+  <text x="840" y="618" font-size="12.5" fill="#59636e" text-anchor="middle">TEST space for trials</text>
+
+  <!-- AI/ML band -->
+  <rect x="40" y="500" width="640" height="340" rx="12" fill="#fff1e5"/>
+  <text x="140" y="530" font-size="12" font-weight="700" fill="#953800" letter-spacing="1">AI/ML LAYER · RUDRA</text>
+
+  <rect x="60" y="552" width="130" height="100" rx="10" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="125" y="590" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">1 Extract</text>
+  <text x="125" y="614" font-size="12" fill="#59636e" text-anchor="middle">local LLM</text>
+  <text x="125" y="634" font-size="12" fill="#59636e" text-anchor="middle">JSON actions</text>
+
+  <rect x="214" y="552" width="130" height="100" rx="10" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="279" y="590" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">2 Match</text>
+  <text x="279" y="614" font-size="12" fill="#59636e" text-anchor="middle">item → ticket</text>
+  <text x="279" y="634" font-size="12" fill="#59636e" text-anchor="middle">by title</text>
+
+  <rect x="368" y="552" width="130" height="100" rx="10" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="433" y="590" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">3 Build</text>
+  <text x="433" y="614" font-size="12" fill="#59636e" text-anchor="middle">status words →</text>
+  <text x="433" y="634" font-size="12" fill="#59636e" text-anchor="middle">ticket moves</text>
+
+  <rect x="522" y="552" width="130" height="100" rx="10" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="587" y="590" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">4 Validate</text>
+  <text x="587" y="614" font-size="12" fill="#59636e" text-anchor="middle">check before</text>
+  <text x="587" y="634" font-size="12" fill="#59636e" text-anchor="middle">anyone sees it</text>
+
+  <g stroke="#57606a" stroke-width="1.25" fill="none">
+    <path d="M190 602H212" marker-end="url(#arr)"/>
+    <path d="M344 602H366" marker-end="url(#arr)"/>
+    <path d="M498 602H520" marker-end="url(#arr)"/>
+  </g>
+
+  <rect x="60" y="700" width="284" height="70" rx="10" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="202" y="728" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Ollama · qwen2.5:7b</text>
+  <text x="202" y="752" font-size="12" fill="#59636e" text-anchor="middle">runs on a laptop GPU, 8k context</text>
+  <rect x="368" y="700" width="284" height="70" rx="10" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="510" y="728" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Prompts + eval harness</text>
+  <text x="510" y="752" font-size="12" fill="#59636e" text-anchor="middle">versioned YAML · scored on our meetings</text>
+  <g stroke="#bc4c00" stroke-width="1.25" stroke-dasharray="3 3" fill="none">
+    <path d="M125 652V700"/>
+    <path d="M587 652V700"/>
+  </g>
+
+  <!-- Built / planned key -->
+  <rect x="60" y="796" width="26" height="16" rx="4" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5"/>
+  <text x="94" y="809" font-size="12" fill="#59636e">built and tested (PM-42)</text>
+  <rect x="270" y="796" width="26" height="16" rx="4" fill="#ffffff" stroke="#bc4c00" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="304" y="809" font-size="12" fill="#59636e">planned next</text>
+
+  <!-- Safety card -->
+  <rect x="720" y="700" width="240" height="140" rx="12" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.25"/>
+  <text x="736" y="726" font-size="14" font-weight="600" fill="#1f2328">Safety rules</text>
+  <text x="736" y="750" font-size="12" fill="#59636e">the model only proposes</text>
+  <text x="736" y="772" font-size="12" fill="#59636e">a person approves each change</text>
+  <text x="736" y="794" font-size="12" fill="#59636e">writes limited to one project</text>
+  <text x="736" y="816" font-size="12" fill="#59636e">every write is read back</text>
+
+  <!-- Flow arrows, numbered in run order -->
+  <g stroke="#57606a" stroke-width="1.5" fill="none">
+    <path d="M260 206V310" marker-end="url(#arr)"/>
+    <path d="M580 312V208" marker-end="url(#arr)"/>
+    <path d="M606 206V310" marker-end="url(#arr)"/>
+    <path d="M620 350H738" marker-end="url(#arr)"/>
+    <path d="M740 400H622" marker-end="url(#arr)"/>
+    <path d="M840 420V538" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <path d="M125 432V550" marker-end="url(#arr)"/>
+    <path d="M587 552V434" marker-end="url(#arr)"/>
+  </g>
+  <g font-size="12.5" font-weight="600" fill="#1f2328">
+    <text x="270" y="254">① notes</text>
+    <text x="680" y="342" text-anchor="middle">⑦ apply</text>
+    <text x="680" y="420" text-anchor="middle">② open tickets</text>
+    <text x="135" y="482">③ notes + open tickets</text>
+    <text x="577" y="482" text-anchor="end">④ proposed actions</text>
+    <text x="572" y="254" text-anchor="end">⑤ for review</text>
+    <text x="614" y="254">⑥ approved</text>
+  </g>
+  <text x="850" y="484" font-size="12" fill="#59636e">read + write</text>
+
+  <!-- Footnote -->
+  <text x="40" y="884" font-size="12.5" fill="#59636e">① to ⑦ is one run. Nothing reaches Jira until a person approves it on the review screen.</text>
+  <text x="40" y="906" font-size="12.5" fill="#59636e">Steps 2 and 3 move ticket matching out of the model and into code, as PM-39 and PM-42 recommend.</text>
+</svg>
