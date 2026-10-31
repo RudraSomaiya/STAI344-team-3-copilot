@@ -116,3 +116,14 @@ def test_missing_key_gives_a_clear_error(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "")
     with pytest.raises(llm.LLMError, match="GROQ_API_KEY is empty"):
         llm.chat("groq:openai/gpt-oss-20b", [{"role": "user", "content": "hi"}])
+
+
+def test_hung_request_becomes_an_error(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def hang(*a, **k):
+        raise llm.requests.ReadTimeout("read timed out")
+
+    monkeypatch.setattr(llm.requests, "post", hang)
+    with pytest.raises(llm.LLMError, match="no answer within 180 s"):
+        llm.chat("gemini:gemini-3.8-flash", [{"role": "user", "content": "hi"}])

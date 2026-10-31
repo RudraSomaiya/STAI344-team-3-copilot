@@ -35,6 +35,7 @@ CLOUD = {
 }
 PROVIDERS = {"ollama", "ollama-base", *CLOUD}
 RETRY_STATUS = {429, 500, 502, 503, 504}
+CLOUD_TIMEOUT = 180  # seconds; an answer slower than this fails the study's 30 s bar anyway
 MAX_ATTEMPTS = 6  # Gemini's free tier often answers 503 "high demand" for a minute or two
 _last_call = {}
 
@@ -137,6 +138,9 @@ def _post(provider, url, payload, headers=None, timeout=300):
         start = time.perf_counter()
         try:
             resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
+        except requests.Timeout as e:
+            # A hung request is recorded as an error, not retried: another wait this long would fail the study anyway.
+            raise LLMError(f"{provider}: no answer within {timeout} s") from e
         except requests.ConnectionError as e:
             raise LLMError(f"{provider}: cannot connect ({e.__class__.__name__}). Is it running / are you online?") from e
         spent += time.perf_counter() - start
@@ -179,6 +183,7 @@ def _ollama_base(model, messages, schema, extra, timeout):
 
 def _cloud_chat(provider, model, messages, schema, tools, structured, extra, timeout):
     cfg = CLOUD[provider]
+    timeout = min(timeout, CLOUD_TIMEOUT)
     key = os.getenv(cfg["key"], "").strip()
     if not key:
         raise LLMError(f"{cfg['key']} is empty in .env")
