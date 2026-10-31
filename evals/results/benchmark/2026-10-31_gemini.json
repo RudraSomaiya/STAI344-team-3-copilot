@@ -1,0 +1,1249 @@
+{
+ "gemini-3.8-flash": {
+  "name": "gemini-3.8-flash",
+  "spec": "gemini:gemini-3.8-flash",
+  "group": "cloud-gemini",
+  "prompt": "v1",
+  "runs": 3,
+  "meetings": 8,
+  "summary": {
+   "calls": 7,
+   "errors": 4,
+   "planning_recall": 1.0,
+   "standup_recall": null,
+   "extras": 0,
+   "actions": 11,
+   "failed_checks": 0,
+   "invented_keys": 0,
+   "unparseable": 0,
+   "avg_seconds": 123.9,
+   "max_seconds": 142.1,
+   "modes": [
+    "schema"
+   ],
+   "unparseable_rate": 0.0,
+   "passes": false
+  },
+  "records": [
+   {
+    "run": 1,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 142.06,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Research Jira copilot and prepare debate points\",\n      \"description\": \"Research the Jira copilot and bring points in its support and against Gmail.\",\n      \"assignee\": \"Nishi Kasat\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Nishi Kasat) Think of and share ways to make the Jira idea more extensive\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Brainstorm ways to make the Jira idea more extensive\",\n      \"description\": \"Think of and share ways to make the Jira idea more extensive.\",\n      \"assignee\": \"Nishi Kasat\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Research Gmail copilot and prepare debate points\",\n      \"description\": \"Research the Gmail copilot and bring points in its support and against Jira.\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Brainstorm ways to make the Gmail idea more extensive\",\n      \"description\": \"Think of and share ways to make the Gmail idea more extensive.\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"target_status\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail",
+      "type": "create",
+      "summary": "Research Jira copilot and prepare debate points",
+      "description": "Research the Jira copilot and bring points in its support and against Gmail.",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Nishi Kasat) Think of and share ways to make the Jira idea more extensive",
+      "type": "create",
+      "summary": "Brainstorm ways to make the Jira idea more extensive",
+      "description": "Think of and share ways to make the Jira idea more extensive.",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira",
+      "type": "create",
+      "summary": "Research Gmail copilot and prepare debate points",
+      "description": "Research the Gmail copilot and bring points in its support and against Jira.",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive",
+      "type": "create",
+      "summary": "Brainstorm ways to make the Gmail idea more extensive",
+      "description": "Think of and share ways to make the Gmail idea more extensive.",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 123.97,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Test feasibility and make architecture diagrams for frontend interaction layer\",\n      \"description\": \"Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer.\",\n      \"assignee\": \"Nishi Kasat\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Test feasibility and make architecture diagrams for backend layer\",\n      \"description\": \"Test feasibility and make high-level and low-level architecture diagrams for the backend layer.\",\n      \"assignee\": \"Dakshya Hegde\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Test feasibility and make architecture diagrams for AI/ML layer\",\n      \"description\": \"Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer.\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"target_status\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 3,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer",
+      "type": "create",
+      "summary": "Test feasibility and make architecture diagrams for frontend interaction layer",
+      "description": "Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer.",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer",
+      "type": "create",
+      "summary": "Test feasibility and make architecture diagrams for backend layer",
+      "description": "Test feasibility and make high-level and low-level architecture diagrams for the backend layer.",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer",
+      "type": "create",
+      "summary": "Test feasibility and make architecture diagrams for AI/ML layer",
+      "description": "Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer.",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini: no answer within 180 s"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "seconds": 105.57,
+    "mode": "schema",
+    "raw": "{\"actions\":[{\"evidence\":\"(Dakshya Hegde) Design the Copilot API endpoints and share the request format\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Design the Copilot API endpoints and share request format\",\"description\":null,\"assignee\":\"Dakshya Hegde\",\"target_status\":null,\"blocker\":null},{\"evidence\":\"(Nishi Kasat) Build the action review screen in the frontend\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Build the action review screen in the frontend\",\"description\":null,\"assignee\":\"Nishi Kasat\",\"target_status\":null,\"blocker\":null},{\"evidence\":\"(Rudra Somaiya) Compare at least ten LLMs and write up the results\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Compare at least ten LLMs and write up the results\",\"description\":null,\"assignee\":\"Rudra Somaiya\",\"target_status\":null,\"blocker\":null},{\"evidence\":\"(Arya) Write test cases for the API\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Write test cases for the API\",\"description\":null,\"assignee\":\"Arya\",\"target_status\":null,\"blocker\":null}]}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Dakshya Hegde) Design the Copilot API endpoints and share the request format",
+      "type": "create",
+      "summary": "Design the Copilot API endpoints and share request format",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "(Nishi Kasat) Build the action review screen in the frontend",
+      "type": "create",
+      "summary": "Build the action review screen in the frontend",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Compare at least ten LLMs and write up the results",
+      "type": "create",
+      "summary": "Compare at least ten LLMs and write up the results",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "(Arya) Write test cases for the API",
+      "type": "create",
+      "summary": "Write test cases for the API",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini: no answer within 180 s"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-28_standup_reassign_rename",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota e"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-29_standup_messy_transcript",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini: cannot connect (ConnectionError). Is it running / are you online?"
+   }
+  ]
+ },
+ "gemini-3.5-flash": {
+  "name": "gemini-3.5-flash",
+  "spec": "gemini:gemini-3.5-flash",
+  "group": "cloud-gemini",
+  "prompt": "v1",
+  "runs": 3,
+  "meetings": 8,
+  "summary": {
+   "calls": 5,
+   "errors": 4,
+   "planning_recall": 1.0,
+   "standup_recall": null,
+   "extras": 0,
+   "actions": 5,
+   "failed_checks": 0,
+   "invented_keys": 0,
+   "unparseable": 0,
+   "avg_seconds": 22.8,
+   "max_seconds": 22.8,
+   "modes": [
+    "schema"
+   ],
+   "unparseable_rate": 0.0,
+   "passes": false
+  },
+  "records": [
+   {
+    "run": 1,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "error": "gemini: cannot connect (ConnectionError). Is it running / are you online?"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 22.8,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Test feasibility and make architecture diagrams for frontend interaction layer\",\n      \"description\": null,\n      \"assignee\": \"Nishi Kasat\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Test feasibility and make architecture diagrams for backend layer\",\n      \"description\": null,\n      \"assignee\": \"Dakshya Hegde\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Test feasibility and make architecture diagrams for AI ML layer\",\n      \"description\": null,\n      \"assignee\": \"Rudra Somaiya\",\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Everyone) Create individual Jira tickets for own work\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Create individual Jira tickets for own work\",\n      \"description\": null,\n      \"assignee\": null,\n      \"target_status\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"(Everyone) Present diagrams and feasibility findings in the long discussion after Thursday's standup\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Present diagrams and feasibility findings after Thursday standup\",\n      \"description\": null,\n      \"assignee\": null,\n      \"target_status\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 5,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer",
+      "type": "create",
+      "summary": "Test feasibility and make architecture diagrams for frontend interaction layer",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer",
+      "type": "create",
+      "summary": "Test feasibility and make architecture diagrams for backend layer",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer",
+      "type": "create",
+      "summary": "Test feasibility and make architecture diagrams for AI ML layer",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "(Everyone) Create individual Jira tickets for own work",
+      "type": "create",
+      "summary": "Create individual Jira tickets for own work"
+     },
+     {
+      "evidence": "(Everyone) Present diagrams and feasibility findings in the long discussion after Thursday's standup",
+      "type": "create",
+      "summary": "Present diagrams and feasibility findings after Thursday standup"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini: cannot connect (ConnectionError). Is it running / are you online?"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "error": "gemini: cannot connect (ConnectionError). Is it running / are you online?"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini: cannot connect (ConnectionError). Is it running / are you online?"
+   }
+  ]
+ },
+ "gemini-3.1-flash-lite": {
+  "name": "gemini-3.1-flash-lite",
+  "spec": "gemini:gemini-3.1-flash-lite",
+  "group": "cloud-gemini",
+  "prompt": "v1",
+  "runs": 3,
+  "meetings": 8,
+  "summary": {
+   "calls": 24,
+   "errors": 1,
+   "planning_recall": 1.0,
+   "standup_recall": 1.0,
+   "extras": 3,
+   "actions": 86,
+   "failed_checks": 0,
+   "invented_keys": 0,
+   "unparseable": 0,
+   "avg_seconds": 1.7,
+   "max_seconds": 2.7,
+   "modes": [
+    "schema"
+   ],
+   "unparseable_rate": 0.0,
+   "passes": false
+  },
+  "records": [
+   {
+    "run": 1,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "error": "gemini: no answer within 180 s"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 1.62,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create frontend architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create backend architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Dakshya Hegde\"\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create AI/ML architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 3,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer",
+      "type": "create",
+      "summary": "Create frontend architecture diagrams for Jira Copilot",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer",
+      "type": "create",
+      "summary": "Create backend architecture diagrams for Jira Copilot",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer",
+      "type": "create",
+      "summary": "Create AI/ML architecture diagrams for Jira Copilot",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 2.0,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Yesterday I finished the Jira MCP tool-calling test.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-39\",\n      \"target_status\": \"In Review\"\n    },\n    {\n      \"evidence\": \"The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-39\",\n      \"blocker\": \"Waiting for PR review\"\n    },\n    {\n      \"evidence\": \"Today I'm starting the transcript to actions prototype.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-42\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"I'm starting the backend HLD and LLD diagrams today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-43\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"The model doesn't run on my laptop, so I also need to set up Google Colab.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-43\",\n      \"blocker\": \"Model does not run on laptop, need to set up Google Colab\"\n    },\n    {\n      \"evidence\": \"I'll make the frontend HLD and LLD diagrams for Thursday.\",\n      \"type\": \"create\",\n      \"summary\": \"Create frontend HLD and LLD diagrams\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"Nobody has a ticket for the Thursday presentation, so I'll prepare the slides for it.\",\n      \"type\": \"create\",\n      \"summary\": \"Prepare slides for Thursday presentation\",\n      \"assignee\": \"Nishi Kasat\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 6,
+    "required": 6,
+    "extras": 1,
+    "actions": 7,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Yesterday I finished the Jira MCP tool-calling test.",
+      "type": "transition",
+      "issue_key": "PM-39",
+      "target_status": "In Review"
+     },
+     {
+      "evidence": "The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.",
+      "type": "flag_blocker",
+      "issue_key": "PM-39",
+      "blocker": "Waiting for PR review"
+     },
+     {
+      "evidence": "Today I'm starting the transcript to actions prototype.",
+      "type": "transition",
+      "issue_key": "PM-42",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "I'm starting the backend HLD and LLD diagrams today.",
+      "type": "transition",
+      "issue_key": "PM-43",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "The model doesn't run on my laptop, so I also need to set up Google Colab.",
+      "type": "flag_blocker",
+      "issue_key": "PM-43",
+      "blocker": "Model does not run on laptop, need to set up Google Colab"
+     },
+     {
+      "evidence": "I'll make the frontend HLD and LLD diagrams for Thursday.",
+      "type": "create",
+      "summary": "Create frontend HLD and LLD diagrams",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Nobody has a ticket for the Thursday presentation, so I'll prepare the slides for it.",
+      "type": "create",
+      "summary": "Prepare slides for Thursday presentation",
+      "assignee": "Nishi Kasat"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "seconds": 1.65,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya Hegde) Design the Copilot API endpoints and share the request format\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Design Copilot API endpoints and share request format\",\n      \"assignee\": \"Dakshya Hegde\"\n    },\n    {\n      \"evidence\": \"Nishi Kasat) Build the action review screen in the frontend\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Build action review screen in the frontend\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"Rudra Somaiya) Compare at least ten LLMs and write up the results\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Compare ten LLMs and write up results\",\n      \"assignee\": \"Rudra Somaiya\"\n    },\n    {\n      \"evidence\": \"Arya) Write test cases for the API\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Write test cases for the API\",\n      \"assignee\": \"Arya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Dakshya Hegde) Design the Copilot API endpoints and share the request format",
+      "type": "create",
+      "summary": "Design Copilot API endpoints and share request format",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "Nishi Kasat) Build the action review screen in the frontend",
+      "type": "create",
+      "summary": "Build action review screen in the frontend",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Rudra Somaiya) Compare at least ten LLMs and write up the results",
+      "type": "create",
+      "summary": "Compare ten LLMs and write up results",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "Arya) Write test cases for the API",
+      "type": "create",
+      "summary": "Write test cases for the API",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 2.11,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I finished the user flow yesterday and it's merged.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-51\",\n      \"target_status\": \"Done\"\n    },\n    {\n      \"evidence\": \"I started the API endpoint design this morning.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-55\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-55\",\n      \"blocker\": \"Waiting for Rudra to define the AI layer response format.\"\n    },\n    {\n      \"evidence\": \"The eval is done and the PR is waiting for a review.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-57\",\n      \"target_status\": \"In Review\"\n    },\n    {\n      \"evidence\": \"Today I'm starting on adding Groq and Gemini to the provider layer.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-58\",\n      \"target_status\": \"In Progress\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 5,
+    "required": 5,
+    "extras": 0,
+    "actions": 5,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I finished the user flow yesterday and it's merged.",
+      "type": "transition",
+      "issue_key": "PM-51",
+      "target_status": "Done"
+     },
+     {
+      "evidence": "I started the API endpoint design this morning.",
+      "type": "transition",
+      "issue_key": "PM-55",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.",
+      "type": "flag_blocker",
+      "issue_key": "PM-55",
+      "blocker": "Waiting for Rudra to define the AI layer response format."
+     },
+     {
+      "evidence": "The eval is done and the PR is waiting for a review.",
+      "type": "transition",
+      "issue_key": "PM-57",
+      "target_status": "In Review"
+     },
+     {
+      "evidence": "Today I'm starting on adding Groq and Gemini to the provider layer.",
+      "type": "transition",
+      "issue_key": "PM-58",
+      "target_status": "In Progress"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-28_standup_reassign_rename",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.45,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I have too much on, so Arya is taking over the API error handling from me.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-61\",\n      \"assignee\": \"Arya\"\n    },\n    {\n      \"evidence\": \"I'm starting the Jira MCP server setup on the backend today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-64\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"The review screen ticket name is confusing. Let's rename it to \\\"Build the action review screen\\\".\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-62\",\n      \"summary\": \"Build the action review screen\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 3,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I have too much on, so Arya is taking over the API error handling from me.",
+      "type": "update",
+      "issue_key": "PM-61",
+      "assignee": "Arya"
+     },
+     {
+      "evidence": "I'm starting the Jira MCP server setup on the backend today.",
+      "type": "transition",
+      "issue_key": "PM-64",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "The review screen ticket name is confusing. Let's rename it to \"Build the action review screen\".",
+      "type": "update",
+      "issue_key": "PM-62",
+      "summary": "Build the action review screen"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-29_standup_messy_transcript",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.59,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"It's done basically.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-64\",\n      \"target_status\": \"Done\"\n    },\n    {\n      \"evidence\": \"I started the review screen yesterday.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-62\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"From my side, I'll start the AI/ML PRD today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-66\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"Also someone needs to write the demo script for Friday, so I'll take that.\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Write the demo script for Friday\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "It's done basically.",
+      "type": "transition",
+      "issue_key": "PM-64",
+      "target_status": "Done"
+     },
+     {
+      "evidence": "I started the review screen yesterday.",
+      "type": "transition",
+      "issue_key": "PM-62",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "From my side, I'll start the AI/ML PRD today.",
+      "type": "transition",
+      "issue_key": "PM-66",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "Also someone needs to write the demo script for Friday, so I'll take that.",
+      "type": "create",
+      "summary": "Write the demo script for Friday",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-30_sync_nothing_actionable",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.55,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": []\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 0,
+    "extras": 0,
+    "actions": 0,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": []
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 1.75,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail\",\n      \"type\": \"create\",\n      \"summary\": \"Research Jira copilot and compare against Gmail copilot\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"(Nishi Kasat) Think of and share ways to make the Jira idea more extensive\",\n      \"type\": \"create\",\n      \"summary\": \"Propose ways to make the Jira copilot idea more extensive\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira\",\n      \"type\": \"create\",\n      \"summary\": \"Research Gmail copilot and compare against Jira copilot\",\n      \"assignee\": \"Rudra Somaiya\"\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive\",\n      \"type\": \"create\",\n      \"summary\": \"Propose ways to make the Gmail copilot idea more extensive\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail",
+      "type": "create",
+      "summary": "Research Jira copilot and compare against Gmail copilot",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Nishi Kasat) Think of and share ways to make the Jira idea more extensive",
+      "type": "create",
+      "summary": "Propose ways to make the Jira copilot idea more extensive",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira",
+      "type": "create",
+      "summary": "Research Gmail copilot and compare against Jira copilot",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive",
+      "type": "create",
+      "summary": "Propose ways to make the Gmail copilot idea more extensive",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 1.55,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create frontend architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create backend architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Dakshya Hegde\"\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create AI/ML architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 3,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer",
+      "type": "create",
+      "summary": "Create frontend architecture diagrams for Jira Copilot",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer",
+      "type": "create",
+      "summary": "Create backend architecture diagrams for Jira Copilot",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer",
+      "type": "create",
+      "summary": "Create AI/ML architecture diagrams for Jira Copilot",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.91,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Yesterday I finished the Jira MCP tool-calling test.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-39\",\n      \"target_status\": \"In Review\"\n    },\n    {\n      \"evidence\": \"The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-39\",\n      \"blocker\": \"Waiting for PR review\"\n    },\n    {\n      \"evidence\": \"Today I'm starting the transcript to actions prototype.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-42\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"I'm starting the backend HLD and LLD diagrams today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-43\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"The model doesn't run on my laptop, so I also need to set up Google Colab.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-43\",\n      \"blocker\": \"Model does not run on laptop, need to set up Google Colab\"\n    },\n    {\n      \"evidence\": \"I'll make the frontend HLD and LLD diagrams for Thursday.\",\n      \"type\": \"create\",\n      \"summary\": \"Create frontend HLD and LLD diagrams\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"Nobody has a ticket for the Thursday presentation, so I'll prepare the slides for it.\",\n      \"type\": \"create\",\n      \"summary\": \"Prepare slides for Thursday presentation\",\n      \"assignee\": \"Nishi Kasat\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 6,
+    "required": 6,
+    "extras": 1,
+    "actions": 7,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Yesterday I finished the Jira MCP tool-calling test.",
+      "type": "transition",
+      "issue_key": "PM-39",
+      "target_status": "In Review"
+     },
+     {
+      "evidence": "The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.",
+      "type": "flag_blocker",
+      "issue_key": "PM-39",
+      "blocker": "Waiting for PR review"
+     },
+     {
+      "evidence": "Today I'm starting the transcript to actions prototype.",
+      "type": "transition",
+      "issue_key": "PM-42",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "I'm starting the backend HLD and LLD diagrams today.",
+      "type": "transition",
+      "issue_key": "PM-43",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "The model doesn't run on my laptop, so I also need to set up Google Colab.",
+      "type": "flag_blocker",
+      "issue_key": "PM-43",
+      "blocker": "Model does not run on laptop, need to set up Google Colab"
+     },
+     {
+      "evidence": "I'll make the frontend HLD and LLD diagrams for Thursday.",
+      "type": "create",
+      "summary": "Create frontend HLD and LLD diagrams",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Nobody has a ticket for the Thursday presentation, so I'll prepare the slides for it.",
+      "type": "create",
+      "summary": "Prepare slides for Thursday presentation",
+      "assignee": "Nishi Kasat"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "seconds": 1.78,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya Hegde) Design the Copilot API endpoints and share the request format\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Design Copilot API endpoints and share request format\",\n      \"assignee\": \"Dakshya Hegde\"\n    },\n    {\n      \"evidence\": \"Nishi Kasat) Build the action review screen in the frontend\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Build action review screen in the frontend\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"Rudra Somaiya) Compare at least ten LLMs and write up the results\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Compare ten LLMs and write up results\",\n      \"assignee\": \"Rudra Somaiya\"\n    },\n    {\n      \"evidence\": \"Arya) Write test cases for the API\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Write test cases for the API\",\n      \"assignee\": \"Arya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Dakshya Hegde) Design the Copilot API endpoints and share the request format",
+      "type": "create",
+      "summary": "Design Copilot API endpoints and share request format",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "Nishi Kasat) Build the action review screen in the frontend",
+      "type": "create",
+      "summary": "Build action review screen in the frontend",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Rudra Somaiya) Compare at least ten LLMs and write up the results",
+      "type": "create",
+      "summary": "Compare ten LLMs and write up results",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "Arya) Write test cases for the API",
+      "type": "create",
+      "summary": "Write test cases for the API",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.78,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I finished the user flow yesterday and it's merged.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-51\",\n      \"target_status\": \"Done\"\n    },\n    {\n      \"evidence\": \"I started the API endpoint design this morning.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-55\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-55\",\n      \"blocker\": \"Waiting for Rudra to define the AI layer response format.\"\n    },\n    {\n      \"evidence\": \"The eval is done and the PR is waiting for a review.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-57\",\n      \"target_status\": \"In Review\"\n    },\n    {\n      \"evidence\": \"Today I'm starting on adding Groq and Gemini to the provider layer.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-58\",\n      \"target_status\": \"In Progress\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 5,
+    "required": 5,
+    "extras": 0,
+    "actions": 5,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I finished the user flow yesterday and it's merged.",
+      "type": "transition",
+      "issue_key": "PM-51",
+      "target_status": "Done"
+     },
+     {
+      "evidence": "I started the API endpoint design this morning.",
+      "type": "transition",
+      "issue_key": "PM-55",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.",
+      "type": "flag_blocker",
+      "issue_key": "PM-55",
+      "blocker": "Waiting for Rudra to define the AI layer response format."
+     },
+     {
+      "evidence": "The eval is done and the PR is waiting for a review.",
+      "type": "transition",
+      "issue_key": "PM-57",
+      "target_status": "In Review"
+     },
+     {
+      "evidence": "Today I'm starting on adding Groq and Gemini to the provider layer.",
+      "type": "transition",
+      "issue_key": "PM-58",
+      "target_status": "In Progress"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-28_standup_reassign_rename",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.65,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I have too much on, so Arya is taking over the API error handling from me.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-61\",\n      \"assignee\": \"Arya\"\n    },\n    {\n      \"evidence\": \"I'm starting the Jira MCP server setup on the backend today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-64\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"The review screen ticket name is confusing. Let's rename it to \\\"Build the action review screen\\\".\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-62\",\n      \"summary\": \"Build the action review screen\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 3,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I have too much on, so Arya is taking over the API error handling from me.",
+      "type": "update",
+      "issue_key": "PM-61",
+      "assignee": "Arya"
+     },
+     {
+      "evidence": "I'm starting the Jira MCP server setup on the backend today.",
+      "type": "transition",
+      "issue_key": "PM-64",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "The review screen ticket name is confusing. Let's rename it to \"Build the action review screen\".",
+      "type": "update",
+      "issue_key": "PM-62",
+      "summary": "Build the action review screen"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-29_standup_messy_transcript",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.13,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"It's done basically.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-64\",\n      \"target_status\": \"Done\"\n    },\n    {\n      \"evidence\": \"I started the review screen yesterday.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-62\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"From my side, I'll start the AI/ML PRD today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-66\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"Also someone needs to write the demo script for Friday, so I'll take that.\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Write the demo script for Friday\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "It's done basically.",
+      "type": "transition",
+      "issue_key": "PM-64",
+      "target_status": "Done"
+     },
+     {
+      "evidence": "I started the review screen yesterday.",
+      "type": "transition",
+      "issue_key": "PM-62",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "From my side, I'll start the AI/ML PRD today.",
+      "type": "transition",
+      "issue_key": "PM-66",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "Also someone needs to write the demo script for Friday, so I'll take that.",
+      "type": "create",
+      "summary": "Write the demo script for Friday",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-30_sync_nothing_actionable",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.29,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": []\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 0,
+    "extras": 0,
+    "actions": 0,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": []
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 1.61,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail\",\n      \"type\": \"create\",\n      \"summary\": \"Research Jira copilot and compare against Gmail copilot\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"(Nishi Kasat) Think of and share ways to make the Jira idea more extensive\",\n      \"type\": \"create\",\n      \"summary\": \"Propose ways to make the Jira copilot idea more extensive\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira\",\n      \"type\": \"create\",\n      \"summary\": \"Research Gmail copilot and compare against Jira copilot\",\n      \"assignee\": \"Rudra Somaiya\"\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive\",\n      \"type\": \"create\",\n      \"summary\": \"Propose ways to make the Gmail copilot idea more extensive\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail",
+      "type": "create",
+      "summary": "Research Jira copilot and compare against Gmail copilot",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Nishi Kasat) Think of and share ways to make the Jira idea more extensive",
+      "type": "create",
+      "summary": "Propose ways to make the Jira copilot idea more extensive",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira",
+      "type": "create",
+      "summary": "Research Gmail copilot and compare against Jira copilot",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive",
+      "type": "create",
+      "summary": "Propose ways to make the Gmail copilot idea more extensive",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 1.52,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create frontend architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create backend architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Dakshya Hegde\"\n    },\n    {\n      \"evidence\": \"(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer\",\n      \"type\": \"create\",\n      \"summary\": \"Create AI/ML architecture diagrams for Jira Copilot\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 3,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Test feasibility and make high-level and low-level architecture diagrams for the frontend interaction layer",
+      "type": "create",
+      "summary": "Create frontend architecture diagrams for Jira Copilot",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Dakshya Hegde) Test feasibility and make high-level and low-level architecture diagrams for the backend layer",
+      "type": "create",
+      "summary": "Create backend architecture diagrams for Jira Copilot",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Test feasibility and make high-level and low-level architecture diagrams for the AI/ML layer",
+      "type": "create",
+      "summary": "Create AI/ML architecture diagrams for Jira Copilot",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 2.02,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Yesterday I finished the Jira MCP tool-calling test.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-39\",\n      \"target_status\": \"In Review\"\n    },\n    {\n      \"evidence\": \"The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-39\",\n      \"blocker\": \"Waiting for PR review\"\n    },\n    {\n      \"evidence\": \"Today I'm starting the transcript to actions prototype.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-42\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"I'm starting the backend HLD and LLD diagrams today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-43\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"The model doesn't run on my laptop, so I also need to set up Google Colab.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-43\",\n      \"blocker\": \"Model does not run on laptop, need to set up Google Colab\"\n    },\n    {\n      \"evidence\": \"I'll make the frontend HLD and LLD diagrams for Thursday.\",\n      \"type\": \"create\",\n      \"summary\": \"Create frontend HLD and LLD diagrams\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"Nobody has a ticket for the Thursday presentation, so I'll prepare the slides for it.\",\n      \"type\": \"create\",\n      \"summary\": \"Prepare slides for Thursday presentation\",\n      \"assignee\": \"Nishi Kasat\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 6,
+    "required": 6,
+    "extras": 1,
+    "actions": 7,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Yesterday I finished the Jira MCP tool-calling test.",
+      "type": "transition",
+      "issue_key": "PM-39",
+      "target_status": "In Review"
+     },
+     {
+      "evidence": "The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.",
+      "type": "flag_blocker",
+      "issue_key": "PM-39",
+      "blocker": "Waiting for PR review"
+     },
+     {
+      "evidence": "Today I'm starting the transcript to actions prototype.",
+      "type": "transition",
+      "issue_key": "PM-42",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "I'm starting the backend HLD and LLD diagrams today.",
+      "type": "transition",
+      "issue_key": "PM-43",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "The model doesn't run on my laptop, so I also need to set up Google Colab.",
+      "type": "flag_blocker",
+      "issue_key": "PM-43",
+      "blocker": "Model does not run on laptop, need to set up Google Colab"
+     },
+     {
+      "evidence": "I'll make the frontend HLD and LLD diagrams for Thursday.",
+      "type": "create",
+      "summary": "Create frontend HLD and LLD diagrams",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Nobody has a ticket for the Thursday presentation, so I'll prepare the slides for it.",
+      "type": "create",
+      "summary": "Prepare slides for Thursday presentation",
+      "assignee": "Nishi Kasat"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "seconds": 2.41,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya Hegde) Design the Copilot API endpoints and share the request format\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Design Copilot API endpoints and share request format\",\n      \"assignee\": \"Dakshya Hegde\"\n    },\n    {\n      \"evidence\": \"Nishi Kasat) Build the action review screen in the frontend\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Build action review screen in the frontend\",\n      \"assignee\": \"Nishi Kasat\"\n    },\n    {\n      \"evidence\": \"Rudra Somaiya) Compare at least ten LLMs and write up the results\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Compare ten LLMs and write up results\",\n      \"assignee\": \"Rudra Somaiya\"\n    },\n    {\n      \"evidence\": \"Arya) Write test cases for the API\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Write test cases for the API\",\n      \"assignee\": \"Arya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Dakshya Hegde) Design the Copilot API endpoints and share the request format",
+      "type": "create",
+      "summary": "Design Copilot API endpoints and share request format",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "Nishi Kasat) Build the action review screen in the frontend",
+      "type": "create",
+      "summary": "Build action review screen in the frontend",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Rudra Somaiya) Compare at least ten LLMs and write up the results",
+      "type": "create",
+      "summary": "Compare ten LLMs and write up results",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "Arya) Write test cases for the API",
+      "type": "create",
+      "summary": "Write test cases for the API",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 2.73,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I finished the user flow yesterday and it's merged.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-51\",\n      \"target_status\": \"Done\"\n    },\n    {\n      \"evidence\": \"I started the API endpoint design this morning.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-55\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-55\",\n      \"blocker\": \"Waiting for Rudra to define the AI layer response format.\"\n    },\n    {\n      \"evidence\": \"The eval is done and the PR is waiting for a review.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-57\",\n      \"target_status\": \"In Review\"\n    },\n    {\n      \"evidence\": \"Today I'm starting on adding Groq and Gemini to the provider layer.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-58\",\n      \"target_status\": \"In Progress\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 5,
+    "required": 5,
+    "extras": 0,
+    "actions": 5,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I finished the user flow yesterday and it's merged.",
+      "type": "transition",
+      "issue_key": "PM-51",
+      "target_status": "Done"
+     },
+     {
+      "evidence": "I started the API endpoint design this morning.",
+      "type": "transition",
+      "issue_key": "PM-55",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.",
+      "type": "flag_blocker",
+      "issue_key": "PM-55",
+      "blocker": "Waiting for Rudra to define the AI layer response format."
+     },
+     {
+      "evidence": "The eval is done and the PR is waiting for a review.",
+      "type": "transition",
+      "issue_key": "PM-57",
+      "target_status": "In Review"
+     },
+     {
+      "evidence": "Today I'm starting on adding Groq and Gemini to the provider layer.",
+      "type": "transition",
+      "issue_key": "PM-58",
+      "target_status": "In Progress"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-28_standup_reassign_rename",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.77,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I have too much on, so Arya is taking over the API error handling from me.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-61\",\n      \"assignee\": \"Arya\"\n    },\n    {\n      \"evidence\": \"I'm starting the Jira MCP server setup on the backend today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-64\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"The review screen ticket name is confusing. Let's rename it to \\\"Build the action review screen\\\".\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-62\",\n      \"summary\": \"Build the action review screen\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 3,
+    "required": 3,
+    "extras": 0,
+    "actions": 3,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I have too much on, so Arya is taking over the API error handling from me.",
+      "type": "update",
+      "issue_key": "PM-61",
+      "assignee": "Arya"
+     },
+     {
+      "evidence": "I'm starting the Jira MCP server setup on the backend today.",
+      "type": "transition",
+      "issue_key": "PM-64",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "The review screen ticket name is confusing. Let's rename it to \"Build the action review screen\".",
+      "type": "update",
+      "issue_key": "PM-62",
+      "summary": "Build the action review screen"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-29_standup_messy_transcript",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 1.1,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"It's done basically.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-64\",\n      \"target_status\": \"Done\"\n    },\n    {\n      \"evidence\": \"I started the review screen yesterday.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-62\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"From my side, I'll start the AI/ML PRD today.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-66\",\n      \"target_status\": \"In Progress\"\n    },\n    {\n      \"evidence\": \"Also someone needs to write the demo script for Friday, so I'll take that.\",\n      \"type\": \"create\",\n      \"issue_key\": null,\n      \"summary\": \"Write the demo script for Friday\",\n      \"assignee\": \"Rudra Somaiya\"\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "It's done basically.",
+      "type": "transition",
+      "issue_key": "PM-64",
+      "target_status": "Done"
+     },
+     {
+      "evidence": "I started the review screen yesterday.",
+      "type": "transition",
+      "issue_key": "PM-62",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "From my side, I'll start the AI/ML PRD today.",
+      "type": "transition",
+      "issue_key": "PM-66",
+      "target_status": "In Progress"
+     },
+     {
+      "evidence": "Also someone needs to write the demo script for Friday, so I'll take that.",
+      "type": "create",
+      "summary": "Write the demo script for Friday",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-30_sync_nothing_actionable",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 0.91,
+    "mode": "schema",
+    "raw": "{\n  \"actions\": []\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 0,
+    "extras": 0,
+    "actions": 0,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": []
+   }
+  ]
+ }
+}
