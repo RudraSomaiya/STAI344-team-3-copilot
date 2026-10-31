@@ -61,18 +61,21 @@ models:
   - name: groq qwen3.8-27b (preview)
     spec: groq:qwen/qwen3.8-27b
     group: cloud-groq
-    structured: strict
+    structured: json                 # strict mode made it return an empty list in 0.2 s; JSON mode answers properly
     runs: 3
+  # Not offered to our account's free tier on 31 Oct 2026 (HTTP 404, absent from /models):
   - name: groq llama-3.3-70b
     spec: groq:llama-3.3-70b-versatile
     group: cloud-groq
     structured: json
     runs: 3
+    enabled: false
   - name: groq llama-3.1-8b-instant
-    spec: groq:llama-3.1-8b-instant  # same size as the laptop llama3.1:8b: isolates cloud vs size
+    spec: groq:llama-3.1-8b-instant
     group: cloud-groq
     structured: json
     runs: 3
+    enabled: false
 
   # Gemini free tier
   - name: gemini-3.8-flash
@@ -80,8 +83,8 @@ models:
     group: cloud-gemini
     structured: schema
     runs: 3
-  - name: gemini-2.5-flash
-    spec: gemini:gemini-2.5-flash
+  - name: gemini-3.5-flash
+    spec: gemini:gemini-3.5-flash     # gemini-2.5-flash is "no longer available to new users"
     group: cloud-gemini
     structured: schema
     runs: 3
@@ -90,13 +93,26 @@ models:
     group: cloud-gemini
     structured: schema
     runs: 3
+  # HTTP 500 "Internal error" on every call on 31 Oct 2026, even a one-word prompt with no schema.
+  - name: gemma-4-31b-it (Gemini API)
+    spec: gemini:gemma-4-31b-it
+    group: cloud-gemini
+    structured: json
+    runs: 3
+    enabled: false
 
-  # OpenRouter free models: pick 1-2 on run day with
-  #   python evals/benchmark_models.py --list-openrouter-free
-  # then paste the id below and set enabled: true.
-  - name: openrouter pick-1
-    spec: openrouter:REPLACE-WITH-ID:free
+  # OpenRouter free models, picked on 31 Oct 2026 from --list-openrouter-free:
+  # both support structured outputs and come from families not tested elsewhere.
+  # 2 models x 2 runs x 8 meetings = 32 requests, under the 50-a-day free limit.
+  # gemma-4-31b-it:free and xing4.0-29b:free were rate-limited upstream on 31 Oct 2026.
+  # dots-3-note-preview answered, so it replaces them, with 2 runs (32 requests in total).
+  - name: openrouter dots-3-note-preview
+    spec: openrouter:dots-studio/dots-3-note-preview:free
     group: cloud-openrouter
     structured: schema
     runs: 2
-    enabled: false
+  - name: openrouter nemotron-3.5-super-vl
+    spec: openrouter:nvidia/nemotron-3.5-super-vl:free
+    group: cloud-openrouter
+    structured: schema
+    runs: 2

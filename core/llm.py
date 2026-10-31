@@ -35,7 +35,7 @@ CLOUD = {
 }
 PROVIDERS = {"ollama", "ollama-base", *CLOUD}
 RETRY_STATUS = {429, 500, 502, 503, 504}
-MAX_ATTEMPTS = 4
+MAX_ATTEMPTS = 6  # Gemini's free tier often answers 503 "high demand" for a minute or two
 _last_call = {}
 
 
