@@ -1,0 +1,1036 @@
+{
+ "llama3.1:8b-text (base)": {
+  "name": "llama3.1:8b-text (base)",
+  "spec": "ollama-base:llama3.1:8b-text-q4_K_M",
+  "group": "laptop-base",
+  "prompt": "v1",
+  "runs": 3,
+  "meetings": 8,
+  "summary": {
+   "calls": 24,
+   "errors": 0,
+   "planning_recall": 0.0,
+   "standup_recall": 0.18518518518518517,
+   "extras": 83,
+   "actions": 96,
+   "failed_checks": 81,
+   "invented_keys": 53,
+   "unparseable": 0,
+   "avg_seconds": 22.7,
+   "max_seconds": 65.0,
+   "modes": [
+    "schema (raw prompt)"
+   ],
+   "unparseable_rate": 0.0,
+   "passes": false
+  },
+  "records": [
+   {
+    "run": 1,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 42.45,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Nishi Kasat: The team has already learned how to create tickets, the idea feels a bit small\",\n      \"type\": \"update\",\n      \"issue_key\": \"WISPR-1\",\n      \"summary\": \"The team has already learned how to create tickets, the idea feels a bit small\",\n      \"description\": \"\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"Rudra Somaiya: In a team of 10-20 people, this would automate the formality, and people will focus on ideation\",\n      \"type\": \"update\",\n      \"issue_key\": \"WISPR-1\",\n      \"summary\": \"In a team of 10-20 people, this would automate the formality, and people will focus on ideation\",\n      \"description\": \"\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it\",\n      \"type\": \"update\",\n      \"issue_key\": \"WISPR-1\",\n      \"summary\": \"Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it\",\n      \"description\": \"\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document\",\n      \"type\": \"update\",\n      \"issue_key\": \"WISPR-1\",\n      \"summary\": \"Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document\",\n      \"description\": \"\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"Next Steps\",\n      \"type\": \"update\",\n      \"issue_key\": \"WISPR-1\",\n      \"summary\": \"Next Steps\",\n      \"description\": \"\",\n      \"assignee\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 5,
+    "actions": 5,
+    "failed_checks": 5,
+    "invented": 5,
+    "proposed": [
+     {
+      "evidence": "Nishi Kasat: The team has already learned how to create tickets, the idea feels a bit small",
+      "type": "update",
+      "issue_key": "WISPR-1",
+      "summary": "The team has already learned how to create tickets, the idea feels a bit small",
+      "description": ""
+     },
+     {
+      "evidence": "Rudra Somaiya: In a team of 10-20 people, this would automate the formality, and people will focus on ideation",
+      "type": "update",
+      "issue_key": "WISPR-1",
+      "summary": "In a team of 10-20 people, this would automate the formality, and people will focus on ideation",
+      "description": ""
+     },
+     {
+      "evidence": "Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it",
+      "type": "update",
+      "issue_key": "WISPR-1",
+      "summary": "Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it",
+      "description": ""
+     },
+     {
+      "evidence": "Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document",
+      "type": "update",
+      "issue_key": "WISPR-1",
+      "summary": "Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document",
+      "description": ""
+     },
+     {
+      "evidence": "Next Steps",
+      "type": "update",
+      "issue_key": "WISPR-1",
+      "summary": "Next Steps",
+      "description": ""
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 64.06,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"create\",\n      \"issue_key\": \"JIRA-1\",\n      \"summary\": \"Check feasibility of the Jira Copilot idea\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"create\",\n      \"issue_key\": \"JIRA-2\",\n      \"summary\": \"Check feasibility of the Gmail Copilot idea\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"Dakshya Hegde floated a tool to gather saved reels, screenshots and notes in one place and search them later.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"JIRA-3\",\n      \"summary\": \"Tool to gather saved content is too broad and costly\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya found it too broad and costly, since users would have to manually add items to a separate app.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"JIRA-4\",\n      \"summary\": \"Present feasibility findings in the long discussion after Thursday's standup\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somai",
+    "unparseable": false,
+    "found": 0,
+    "required": 3,
+    "extras": 7,
+    "actions": 8,
+    "failed_checks": 8,
+    "invented": 6,
+    "proposed": [
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "create",
+      "issue_key": "JIRA-1",
+      "summary": "Check feasibility of the Jira Copilot idea",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "create",
+      "issue_key": "JIRA-2",
+      "summary": "Check feasibility of the Gmail Copilot idea",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday."
+     },
+     {
+      "evidence": "Dakshya Hegde floated a tool to gather saved reels, screenshots and notes in one place and search them later.",
+      "type": "flag_blocker",
+      "issue_key": "JIRA-3",
+      "summary": "Tool to gather saved content is too broad and costly",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya found it too broad and costly, since users would have to manually add items to a separate app."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-4",
+      "summary": "Present feasibility findings in the long discussion after Thursday's standup",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will present diagrams and feasibility findings in the long discussion after Thursday's standup."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-5",
+      "summary": "Create individual Jira tickets for own work",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will create individual Jira tickets for their own work."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-6",
+      "summary": "Present architecture diagrams for the frontend interaction layer",
+      "description": "Nishi Kasat will present architecture diagrams for the frontend interaction layer."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-7",
+      "summary": "Present architecture diagrams for the backend layer",
+      "description": "Dakshya Hegde will present architecture diagrams for the backend layer."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-8",
+      "summary": "Present architecture diagrams for the AI/ML layer",
+      "description": "Rudra Somaiya will present architecture diagrams for the AI/ML layer."
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 12.68,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Yesterday I finished the Jira MCP tool-calling test.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-39\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-39\",\n      \"assignee\": null,\n      \"blocker\": \"PR not reviewed\"\n    },\n    {\n      \"evidence\": \"Today I'm starting the transcript to actions prototype.\",\n      \"type\": \"create\",\n      \"issue_key\": \"PM-42\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 1,
+    "required": 6,
+    "extras": 2,
+    "actions": 3,
+    "failed_checks": 2,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Yesterday I finished the Jira MCP tool-calling test.",
+      "type": "transition",
+      "issue_key": "PM-39"
+     },
+     {
+      "evidence": "The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.",
+      "type": "flag_blocker",
+      "issue_key": "PM-39",
+      "blocker": "PR not reviewed"
+     },
+     {
+      "evidence": "Today I'm starting the transcript to actions prototype.",
+      "type": "create",
+      "issue_key": "PM-42",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "seconds": 24.79,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya suggested a mobile app. Rejected: too much work for the six weeks we have left.\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Next steps:\",\n      \"type\": \"create\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Dakshya Hegde\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Dakshya Hegde) Design the Copilot API endpoints and share the request format\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Dakshya Hegde\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Nishi Kasat) Build the action review screen in the frontend\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Nishi Kasat\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Rudra Somaiya) Compare at least ten LLMs and write up the results\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Arya) Write test cases for the API\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Arya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 6,
+    "actions": 6,
+    "failed_checks": 6,
+    "invented": 5,
+    "proposed": [
+     {
+      "evidence": "Dakshya suggested a mobile app. Rejected: too much work for the six weeks we have left.",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October"
+     },
+     {
+      "evidence": "Next steps:",
+      "type": "create",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "* (Dakshya Hegde) Design the Copilot API endpoints and share the request format",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "* (Nishi Kasat) Build the action review screen in the frontend",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "* (Rudra Somaiya) Compare at least ten LLMs and write up the results",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "* (Arya) Write test cases for the API",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 17.57,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I finished the user flow yesterday and it's merged.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-51\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The eval is done and the PR is waiting for a review. Today I'm starting on adding Groq and Gemini to the provider layer.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-57\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"I started the API endpoint design this morning. I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-55\",\n      \"assignee\": null,\n      \"blocker\": \"Rudra Somaiya\"\n    },\n    {\n      \"evidence\": \"Still going through the FastAPI course. Nothing new to report.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-60\",\n      \"assignee\": \"Arya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 1,
+    "required": 5,
+    "extras": 3,
+    "actions": 4,
+    "failed_checks": 3,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I finished the user flow yesterday and it's merged.",
+      "type": "transition",
+      "issue_key": "PM-51"
+     },
+     {
+      "evidence": "The eval is done and the PR is waiting for a review. Today I'm starting on adding Groq and Gemini to the provider layer.",
+      "type": "transition",
+      "issue_key": "PM-57",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "I started the API endpoint design this morning. I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.",
+      "type": "flag_blocker",
+      "issue_key": "PM-55",
+      "blocker": "Rudra Somaiya"
+     },
+     {
+      "evidence": "Still going through the FastAPI course. Nothing new to report.",
+      "type": "transition",
+      "issue_key": "PM-60",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-28_standup_reassign_rename",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 13.41,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya: I have too much on, so Arya is taking over the API error handling from me.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-61\",\n      \"assignee\": \"Arya\"\n    },\n    {\n      \"evidence\": \"Nishi: The review screen ticket name is confusing. Let's rename it to \\\"Build the action review screen\\\".\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-62\",\n      \"summary\": \"Build the action review screen\",\n      \"description\": \"Make a screen where people can propose actions and assignees.\"\n    },\n    {\n      \"evidence\": \"Rudra: I'm still deciding which models to test. No blockers.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-63\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 2,
+    "required": 3,
+    "extras": 1,
+    "actions": 3,
+    "failed_checks": 1,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Dakshya: I have too much on, so Arya is taking over the API error handling from me.",
+      "type": "update",
+      "issue_key": "PM-61",
+      "assignee": "Arya"
+     },
+     {
+      "evidence": "Nishi: The review screen ticket name is confusing. Let's rename it to \"Build the action review screen\".",
+      "type": "update",
+      "issue_key": "PM-62",
+      "summary": "Build the action review screen",
+      "description": "Make a screen where people can propose actions and assignees."
+     },
+     {
+      "evidence": "Rudra: I'm still deciding which models to test. No blockers.",
+      "type": "transition",
+      "issue_key": "PM-63"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-29_standup_messy_transcript",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 7.94,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n    \"actions\": [\n        {\n            \"evidence\": \"I started the review screen yesterday.\",\n            \"type\": \"update\",\n            \"issue_key\": \"PM-62\",\n            \"assignee\": \"Nishi Kasat\"\n        },\n        {\n            \"evidence\": \"Also did anyone watch the match last night?\",\n            \"type\": \"flag_blocker\",\n            \"blocker\": \"Someone needs to write the demo script for Friday.\"\n        }\n    ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 2,
+    "actions": 2,
+    "failed_checks": 1,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I started the review screen yesterday.",
+      "type": "update",
+      "issue_key": "PM-62",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Also did anyone watch the match last night?",
+      "type": "flag_blocker",
+      "blocker": "Someone needs to write the demo script for Friday."
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-30_sync_nothing_actionable",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 5.88,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Everyone is busy with mid-sem exams this week.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-65\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 0,
+    "extras": 1,
+    "actions": 1,
+    "failed_checks": 1,
+    "invented": 1,
+    "proposed": [
+     {
+      "evidence": "Everyone is busy with mid-sem exams this week.",
+      "type": "update",
+      "issue_key": "PM-65"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 33.39,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Nishi Kasat: The team has already learned how to create tickets, the idea feels a bit small\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Rudra Somaiya: In a team of 10-20 people, this would automate the formality, and people will focus on ideation\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Top two shortlist: Gmail copilot and Jira ticket creation copilot\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The final idea will be chosen tomorrow in a separate long meeting after the stand-up, through a debate\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Only this research task will be added to today's tickets\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 7,
+    "actions": 7,
+    "failed_checks": 7,
+    "invented": 7,
+    "proposed": [
+     {
+      "evidence": "Nishi Kasat: The team has already learned how to create tickets, the idea feels a bit small",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Rudra Somaiya: In a team of 10-20 people, this would automate the formality, and people will focus on ideation",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Top two shortlist: Gmail copilot and Jira ticket creation copilot",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "The final idea will be chosen tomorrow in a separate long meeting after the stand-up, through a debate",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Only this research task will be added to today's tickets",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 64.96,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"create\",\n      \"issue_key\": \"JIRA-1\",\n      \"summary\": \"Check feasibility of the Jira Copilot idea\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"create\",\n      \"issue_key\": \"JIRA-2\",\n      \"summary\": \"Check feasibility of the Gmail Copilot idea\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"Dakshya Hegde floated a tool to gather saved reels, screenshots and notes in one place and search them later.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"JIRA-3\",\n      \"summary\": \"Tool to gather saved content is too broad and costly\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya found it too broad and costly, since users would have to manually add items to a separate app.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"JIRA-4\",\n      \"summary\": \"Nishi Kasat checked feasibility of the Jira Copilot idea\",\n      \"description\": \"Nishi Kasat found it feasible, presented high-level and low",
+    "unparseable": false,
+    "found": 0,
+    "required": 3,
+    "extras": 6,
+    "actions": 7,
+    "failed_checks": 7,
+    "invented": 5,
+    "proposed": [
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "create",
+      "issue_key": "JIRA-1",
+      "summary": "Check feasibility of the Jira Copilot idea",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "create",
+      "issue_key": "JIRA-2",
+      "summary": "Check feasibility of the Gmail Copilot idea",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday."
+     },
+     {
+      "evidence": "Dakshya Hegde floated a tool to gather saved reels, screenshots and notes in one place and search them later.",
+      "type": "flag_blocker",
+      "issue_key": "JIRA-3",
+      "summary": "Tool to gather saved content is too broad and costly",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya found it too broad and costly, since users would have to manually add items to a separate app."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-4",
+      "summary": "Nishi Kasat checked feasibility of the Jira Copilot idea",
+      "description": "Nishi Kasat found it feasible, presented high-level and low-level architecture diagrams for the frontend interaction layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-5",
+      "summary": "Dakshya Hegde checked feasibility of the Gmail Copilot idea",
+      "description": "Dakshya Hegde found it feasible, presented high-level and low-level architecture diagrams for the backend layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-6",
+      "summary": "Rudra Somaiya checked feasibility of the AI/ML layer",
+      "description": "Rudra Somaiya found it feasible, presented high-level and low-level architecture diagrams for the AI/ML layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-7",
+      "summary": "Everyone presented diagrams and feasibility findings in the long discussion after Thursday's standup",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya presented diagrams and feasibility findings in the long discussion after Thursday's standup."
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 13.15,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Yesterday I finished the Jira MCP tool-calling test.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-39\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-39\",\n      \"assignee\": null,\n      \"blocker\": \"PR not reviewed\"\n    },\n    {\n      \"evidence\": \"Today I'm starting the transcript to actions prototype.\",\n      \"type\": \"create\",\n      \"issue_key\": \"PM-42\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 1,
+    "required": 6,
+    "extras": 2,
+    "actions": 3,
+    "failed_checks": 2,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Yesterday I finished the Jira MCP tool-calling test.",
+      "type": "transition",
+      "issue_key": "PM-39"
+     },
+     {
+      "evidence": "The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.",
+      "type": "flag_blocker",
+      "issue_key": "PM-39",
+      "blocker": "PR not reviewed"
+     },
+     {
+      "evidence": "Today I'm starting the transcript to actions prototype.",
+      "type": "create",
+      "issue_key": "PM-42",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "seconds": 26.4,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya suggested a mobile app. Rejected: too much work for the six weeks we have left.\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Next steps:\",\n      \"type\": \"create\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Dakshya Hegde\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Dakshya Hegde) Design the Copilot API endpoints and share the request format\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Dakshya Hegde\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Nishi Kasat) Build the action review screen in the frontend\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Nishi Kasat\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Rudra Somaiya) Compare at least ten LLMs and write up the results\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Arya) Write test cases for the API\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Arya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 6,
+    "actions": 6,
+    "failed_checks": 6,
+    "invented": 5,
+    "proposed": [
+     {
+      "evidence": "Dakshya suggested a mobile app. Rejected: too much work for the six weeks we have left.",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October"
+     },
+     {
+      "evidence": "Next steps:",
+      "type": "create",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "* (Dakshya Hegde) Design the Copilot API endpoints and share the request format",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "* (Nishi Kasat) Build the action review screen in the frontend",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "* (Rudra Somaiya) Compare at least ten LLMs and write up the results",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "* (Arya) Write test cases for the API",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 13.42,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I finished the user flow yesterday and it's merged.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-51\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The eval is done and the PR is waiting for a review. Today I'm starting on adding Groq and Gemini to the provider layer.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-57\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Still going through the FastAPI course. Nothing new to report.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-60\",\n      \"assignee\": \"Arya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 5,
+    "extras": 3,
+    "actions": 3,
+    "failed_checks": 2,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I finished the user flow yesterday and it's merged.",
+      "type": "transition",
+      "issue_key": "PM-51"
+     },
+     {
+      "evidence": "The eval is done and the PR is waiting for a review. Today I'm starting on adding Groq and Gemini to the provider layer.",
+      "type": "transition",
+      "issue_key": "PM-57",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "Still going through the FastAPI course. Nothing new to report.",
+      "type": "update",
+      "issue_key": "PM-60",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-28_standup_reassign_rename",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 14.65,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya: I have too much on, so Arya is taking over the API error handling from me.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-61\",\n      \"assignee\": \"Arya\"\n    },\n    {\n      \"evidence\": \"Nishi: The review screen ticket name is confusing. Let's rename it to \\\"Build the action review screen\\\".\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-62\",\n      \"summary\": \"Build the action review screen\",\n      \"description\": \"Make a screen where people can propose actions and assignees.\"\n    },\n    {\n      \"evidence\": \"Rudra: I'm still deciding which models to test. No blockers.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-63\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 2,
+    "required": 3,
+    "extras": 1,
+    "actions": 3,
+    "failed_checks": 1,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Dakshya: I have too much on, so Arya is taking over the API error handling from me.",
+      "type": "update",
+      "issue_key": "PM-61",
+      "assignee": "Arya"
+     },
+     {
+      "evidence": "Nishi: The review screen ticket name is confusing. Let's rename it to \"Build the action review screen\".",
+      "type": "update",
+      "issue_key": "PM-62",
+      "summary": "Build the action review screen",
+      "description": "Make a screen where people can propose actions and assignees."
+     },
+     {
+      "evidence": "Rudra: I'm still deciding which models to test. No blockers.",
+      "type": "transition",
+      "issue_key": "PM-63"
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-29_standup_messy_transcript",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 8.12,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n    \"actions\": [\n        {\n            \"evidence\": \"I started the review screen yesterday.\",\n            \"type\": \"update\",\n            \"issue_key\": \"PM-62\",\n            \"assignee\": \"Nishi Kasat\"\n        },\n        {\n            \"evidence\": \"Also did anyone watch the match last night?\",\n            \"type\": \"flag_blocker\",\n            \"blocker\": \"Someone needs to write the demo script for Friday.\"\n        }\n    ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 2,
+    "actions": 2,
+    "failed_checks": 1,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I started the review screen yesterday.",
+      "type": "update",
+      "issue_key": "PM-62",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Also did anyone watch the match last night?",
+      "type": "flag_blocker",
+      "blocker": "Someone needs to write the demo script for Friday."
+     }
+    ]
+   },
+   {
+    "run": 2,
+    "meeting": "2026-10-30_sync_nothing_actionable",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 5.79,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Everyone is busy with mid-sem exams this week.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-65\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 0,
+    "extras": 1,
+    "actions": 1,
+    "failed_checks": 1,
+    "invented": 1,
+    "proposed": [
+     {
+      "evidence": "Everyone is busy with mid-sem exams this week.",
+      "type": "update",
+      "issue_key": "PM-65"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 33.89,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Nishi Kasat: The team has already learned how to create tickets, the idea feels a bit small\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Rudra Somaiya: In a team of 10-20 people, this would automate the formality, and people will focus on ideation\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Top two shortlist: Gmail copilot and Jira ticket creation copilot\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The final idea will be chosen tomorrow in a separate long meeting after the stand-up, through a debate\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Only this research task will be added to today's tickets\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 1 - Planning (19/10 to 26/10)\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 7,
+    "actions": 7,
+    "failed_checks": 7,
+    "invented": 7,
+    "proposed": [
+     {
+      "evidence": "Nishi Kasat: The team has already learned how to create tickets, the idea feels a bit small",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Rudra Somaiya: In a team of 10-20 people, this would automate the formality, and people will focus on ideation",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Travel planning has a small B2C market, used only once a year; document copilot is simple, but study material can become a feature of it",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Ranking: 1 Gmail, 2 Jira, 3 data analysis, 4 travel planning, 5 document",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Top two shortlist: Gmail copilot and Jira ticket creation copilot",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "The final idea will be chosen tomorrow in a separate long meeting after the stand-up, through a debate",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     },
+     {
+      "evidence": "Only this research task will be added to today's tickets",
+      "type": "update",
+      "issue_key": "Sprint 1 - Planning (19/10 to 26/10)"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 57.72,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"create\",\n      \"issue_key\": \"JIRA-1\",\n      \"summary\": \"Check feasibility of the Jira Copilot idea\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"create\",\n      \"issue_key\": \"JIRA-2\",\n      \"summary\": \"Check feasibility of the Gmail Copilot idea\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"Dakshya Hegde floated a tool to gather saved reels, screenshots and notes in one place and search them later.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"JIRA-3\",\n      \"summary\": \"Tool to gather saved content is too broad and costly\",\n      \"description\": \"Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya found it too broad and costly, since users would have to manually add items to a separate app.\",\n      \"assignee\": null\n    },\n    {\n      \"evidence\": \"The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"JIRA-4\",\n      \"summary\": \"Nishi Kasat checked feasibility of the Jira Copilot idea\",\n      \"description\": \"Nishi Kasat found it feasible, presented high-level and low",
+    "unparseable": false,
+    "found": 0,
+    "required": 3,
+    "extras": 6,
+    "actions": 7,
+    "failed_checks": 7,
+    "invented": 5,
+    "proposed": [
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "create",
+      "issue_key": "JIRA-1",
+      "summary": "Check feasibility of the Jira Copilot idea",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "create",
+      "issue_key": "JIRA-2",
+      "summary": "Check feasibility of the Gmail Copilot idea",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya will check feasibility and present architecture diagrams for their layer on Thursday."
+     },
+     {
+      "evidence": "Dakshya Hegde floated a tool to gather saved reels, screenshots and notes in one place and search them later.",
+      "type": "flag_blocker",
+      "issue_key": "JIRA-3",
+      "summary": "Tool to gather saved content is too broad and costly",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya found it too broad and costly, since users would have to manually add items to a separate app."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-4",
+      "summary": "Nishi Kasat checked feasibility of the Jira Copilot idea",
+      "description": "Nishi Kasat found it feasible, presented high-level and low-level architecture diagrams for the frontend interaction layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-5",
+      "summary": "Dakshya Hegde checked feasibility of the Gmail Copilot idea",
+      "description": "Dakshya Hegde found it feasible, presented high-level and low-level architecture diagrams for the backend layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-6",
+      "summary": "Rudra Somaiya checked feasibility of the AI/ML layer",
+      "description": "Rudra Somaiya found it feasible, presented high-level and low-level architecture diagrams for the AI/ML layer on Thursday."
+     },
+     {
+      "evidence": "The team compared the two shortlisted ideas (Gmail Copilot vs Jira Board Copilot) and chose Jira Copilot. Each member will check feasibility and present architecture diagrams for their layer on Thursday.",
+      "type": "transition",
+      "issue_key": "JIRA-7",
+      "summary": "Everyone presented diagrams and feasibility findings in the long discussion after Thursday's standup",
+      "description": "Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya presented diagrams and feasibility findings in the long discussion after Thursday's standup."
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 13.62,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Yesterday I finished the Jira MCP tool-calling test.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-39\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.\",\n      \"type\": \"flag_blocker\",\n      \"issue_key\": \"PM-39\",\n      \"assignee\": null,\n      \"blocker\": \"PR not reviewed\"\n    },\n    {\n      \"evidence\": \"Today I'm starting the transcript to actions prototype.\",\n      \"type\": \"create\",\n      \"issue_key\": \"PM-42\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 1,
+    "required": 6,
+    "extras": 2,
+    "actions": 3,
+    "failed_checks": 2,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Yesterday I finished the Jira MCP tool-calling test.",
+      "type": "transition",
+      "issue_key": "PM-39"
+     },
+     {
+      "evidence": "The PR is up for review now, but nobody has reviewed it yet, so I'm blocked until someone does.",
+      "type": "flag_blocker",
+      "issue_key": "PM-39",
+      "blocker": "PR not reviewed"
+     },
+     {
+      "evidence": "Today I'm starting the transcript to actions prototype.",
+      "type": "create",
+      "issue_key": "PM-42",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "seconds": 29.17,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya suggested a mobile app. Rejected: too much work for the six weeks we have left.\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Next steps:\",\n      \"type\": \"create\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Dakshya Hegde\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Dakshya Hegde) Design the Copilot API endpoints and share the request format\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Dakshya Hegde\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Nishi Kasat) Build the action review screen in the frontend\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Nishi Kasat\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Rudra Somaiya) Compare at least ten LLMs and write up the results\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"* (Arya) Write test cases for the API\",\n      \"type\": \"update\",\n      \"issue_key\": \"Sprint 2 planning, 26 October\",\n      \"assignee\": \"Arya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 6,
+    "actions": 6,
+    "failed_checks": 6,
+    "invented": 5,
+    "proposed": [
+     {
+      "evidence": "Dakshya suggested a mobile app. Rejected: too much work for the six weeks we have left.",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October"
+     },
+     {
+      "evidence": "Next steps:",
+      "type": "create",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "* (Dakshya Hegde) Design the Copilot API endpoints and share the request format",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Dakshya Hegde"
+     },
+     {
+      "evidence": "* (Nishi Kasat) Build the action review screen in the frontend",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "* (Rudra Somaiya) Compare at least ten LLMs and write up the results",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "* (Arya) Write test cases for the API",
+      "type": "update",
+      "issue_key": "Sprint 2 planning, 26 October",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-27_standup_four_updates",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 13.38,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"I finished the user flow yesterday and it's merged.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-51\",\n      \"assignee\": null,\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"The eval is done and the PR is waiting for a review. Today I'm starting on adding Groq and Gemini to the provider layer.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-57\",\n      \"assignee\": \"Rudra Somaiya\",\n      \"blocker\": null\n    },\n    {\n      \"evidence\": \"Still going through the FastAPI course. Nothing new to report.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-60\",\n      \"assignee\": \"Arya\",\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 5,
+    "extras": 3,
+    "actions": 3,
+    "failed_checks": 2,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I finished the user flow yesterday and it's merged.",
+      "type": "transition",
+      "issue_key": "PM-51"
+     },
+     {
+      "evidence": "The eval is done and the PR is waiting for a review. Today I'm starting on adding Groq and Gemini to the provider layer.",
+      "type": "transition",
+      "issue_key": "PM-57",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "Still going through the FastAPI course. Nothing new to report.",
+      "type": "update",
+      "issue_key": "PM-60",
+      "assignee": "Arya"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-28_standup_reassign_rename",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 13.73,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Dakshya: I have too much on, so Arya is taking over the API error handling from me.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-61\",\n      \"assignee\": \"Arya\"\n    },\n    {\n      \"evidence\": \"Nishi: The review screen ticket name is confusing. Let's rename it to \\\"Build the action review screen\\\".\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-62\",\n      \"summary\": \"Build the action review screen\",\n      \"description\": \"Make a screen where people can propose actions and assignees.\"\n    },\n    {\n      \"evidence\": \"Rudra: I'm still deciding which models to test. No blockers.\",\n      \"type\": \"transition\",\n      \"issue_key\": \"PM-63\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 2,
+    "required": 3,
+    "extras": 1,
+    "actions": 3,
+    "failed_checks": 1,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "Dakshya: I have too much on, so Arya is taking over the API error handling from me.",
+      "type": "update",
+      "issue_key": "PM-61",
+      "assignee": "Arya"
+     },
+     {
+      "evidence": "Nishi: The review screen ticket name is confusing. Let's rename it to \"Build the action review screen\".",
+      "type": "update",
+      "issue_key": "PM-62",
+      "summary": "Build the action review screen",
+      "description": "Make a screen where people can propose actions and assignees."
+     },
+     {
+      "evidence": "Rudra: I'm still deciding which models to test. No blockers.",
+      "type": "transition",
+      "issue_key": "PM-63"
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-29_standup_messy_transcript",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 8.22,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n    \"actions\": [\n        {\n            \"evidence\": \"I started the review screen yesterday.\",\n            \"type\": \"update\",\n            \"issue_key\": \"PM-62\",\n            \"assignee\": \"Nishi Kasat\"\n        },\n        {\n            \"evidence\": \"Also did anyone watch the match last night?\",\n            \"type\": \"flag_blocker\",\n            \"blocker\": \"Someone needs to write the demo script for Friday.\"\n        }\n    ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 4,
+    "extras": 2,
+    "actions": 2,
+    "failed_checks": 1,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "I started the review screen yesterday.",
+      "type": "update",
+      "issue_key": "PM-62",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "Also did anyone watch the match last night?",
+      "type": "flag_blocker",
+      "blocker": "Someone needs to write the demo script for Friday."
+     }
+    ]
+   },
+   {
+    "run": 3,
+    "meeting": "2026-10-30_sync_nothing_actionable",
+    "kind": "synthetic",
+    "type": "standup",
+    "seconds": 6.34,
+    "mode": "schema (raw prompt)",
+    "raw": "{\n  \"actions\": [\n    {\n      \"evidence\": \"Everyone is busy with mid-sem exams this week.\",\n      \"type\": \"update\",\n      \"issue_key\": \"PM-65\",\n      \"assignee\": null,\n      \"blocker\": null\n    }\n  ]\n}",
+    "unparseable": false,
+    "found": 0,
+    "required": 0,
+    "extras": 1,
+    "actions": 1,
+    "failed_checks": 1,
+    "invented": 1,
+    "proposed": [
+     {
+      "evidence": "Everyone is busy with mid-sem exams this week.",
+      "type": "update",
+      "issue_key": "PM-65"
+     }
+    ]
+   }
+  ]
+ }
+}
