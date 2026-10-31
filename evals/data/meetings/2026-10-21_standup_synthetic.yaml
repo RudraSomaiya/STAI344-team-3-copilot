@@ -4,6 +4,8 @@ source: >
   Synthetic. Written for this eval from the real board on 21 Oct, because the real meeting
   summaries contain no status updates or blockers. Replace with a real standup transcript
   once we record one.
+kind: synthetic
+meeting: standup
 roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
 tickets:
   - {key: PM-39, status: In Progress, summary: Jira MCP tool-calling test, assignee: Rudra Somaiya}

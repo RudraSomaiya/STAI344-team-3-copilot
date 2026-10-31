@@ -1,0 +1,39 @@
+name: Standup with done, started, review and blocked updates
+date: "2026-10-27"
+source: Synthetic. Written for the model study (PM-68); not a recorded meeting.
+kind: synthetic
+meeting: standup
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets:
+  - {key: PM-51, status: In Progress, summary: Create the user flow for the copilot, assignee: Nishi Kasat}
+  - {key: PM-53, status: In Progress, summary: Set up the frontend project structure, assignee: Nishi Kasat}
+  - {key: PM-55, status: To Do, summary: Design the Copilot API endpoints, assignee: Dakshya Hegde}
+  - {key: PM-57, status: In Progress, summary: Write the transcript-to-actions eval, assignee: Rudra Somaiya}
+  - {key: PM-58, status: To Do, summary: Add Groq and Gemini to the provider layer, assignee: Rudra Somaiya}
+  - {key: PM-60, status: In Progress, summary: Learn FastAPI basics, assignee: Arya}
+# PM-53 and PM-60 did not change status: any action on them counts as an extra.
+expected:
+  - type: transition
+    issue_key: PM-51
+    target_status: Done
+  - type: transition
+    issue_key: PM-55
+    target_status: In Progress
+  - type: flag_blocker
+    issue_key: PM-55
+  - type: transition
+    issue_key: PM-57
+    target_status: In Review
+  - type: transition
+    issue_key: PM-58
+    target_status: In Progress
+transcript: |
+  Standup, Tuesday 27 October
+
+  Nishi: I finished the user flow yesterday and it's merged. I'm still on the frontend setup, the routing is about half done.
+
+  Dakshya: I started the API endpoint design this morning. I can't finalise the response format until Rudra tells me what the AI layer returns, so I'm blocked on that.
+
+  Rudra: The eval is done and the PR is waiting for a review. Today I'm starting on adding Groq and Gemini to the provider layer.
+
+  Arya: Still going through the FastAPI course. Nothing new to report.

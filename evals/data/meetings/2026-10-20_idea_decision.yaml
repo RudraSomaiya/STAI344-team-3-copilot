@@ -1,6 +1,8 @@
 name: Idea decision, Jira copilot chosen
 date: "2026-10-20"
 source: Real meeting summary written by the team.
+kind: real
+meeting: planning
 roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
 tickets: []
 expected:

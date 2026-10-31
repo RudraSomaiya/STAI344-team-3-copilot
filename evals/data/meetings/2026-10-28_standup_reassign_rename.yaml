@@ -1,0 +1,30 @@
+name: Standup with a reassignment and a rename
+date: "2026-10-28"
+source: Synthetic. Written for the model study (PM-68); not a recorded meeting.
+kind: synthetic
+meeting: standup
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets:
+  - {key: PM-61, status: To Do, summary: Write the API error handling, assignee: Dakshya Hegde}
+  - {key: PM-62, status: To Do, summary: Make the review screen, assignee: Nishi Kasat}
+  - {key: PM-63, status: In Progress, summary: Decide what LLM models to test next, assignee: Rudra Somaiya}
+  - {key: PM-64, status: To Do, summary: Set up the Jira MCP server on the backend, assignee: Dakshya Hegde}
+# PM-62 is not started yet (Nishi starts it later) and PM-63 did not change: actions on their status are extras.
+expected:
+  - type: update
+    issue_key: PM-61
+    assignee: Arya
+  - type: transition
+    issue_key: PM-64
+    target_status: In Progress
+  - type: update
+    issue_key: PM-62
+    keywords: [[action], [review], [screen]]
+transcript: |
+  Standup, Wednesday 28 October
+
+  Dakshya: I have too much on, so Arya is taking over the API error handling from me. I'm starting the Jira MCP server setup on the backend today.
+
+  Nishi: The review screen ticket name is confusing. Let's rename it to "Build the action review screen". I'll start it after the frontend setup is merged.
+
+  Rudra: I'm still deciding which models to test. No blockers.
