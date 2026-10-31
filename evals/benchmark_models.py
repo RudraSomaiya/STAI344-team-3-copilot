@@ -10,6 +10,7 @@ From the repo root:
     python evals/benchmark_models.py --only gemini-2.5    # names containing this text
     python evals/benchmark_models.py --only qwen2.5 --runs 1 --meetings 1   # quick smoke test
     python evals/benchmark_models.py --list-openrouter-free
+    python evals/benchmark_models.py --combine 2026-10-31_groq 2026-10-31_gemini --out 2026-10-31_all
 """
 
 import argparse
@@ -167,10 +168,20 @@ def main():
     parser.add_argument("--prompt", default="v1")
     parser.add_argument("--out", help="results file name (default: today's date)")
     parser.add_argument("--list-openrouter-free", action="store_true")
+    parser.add_argument("--combine", nargs="+", metavar="NAME",
+                        help="merge earlier result files (names without .json) into --out instead of running models")
     args = parser.parse_args()
 
     if args.list_openrouter_free:
         return list_openrouter_free()
+    if args.combine:
+        merged = {}
+        for name in args.combine:
+            merged.update(json.loads((OUT_DIR / f"{name}.json").read_text(encoding="utf-8")))
+        out = OUT_DIR / f"{args.out or date.today().isoformat()}.json"
+        out.write_text(json.dumps(merged, indent=1, ensure_ascii=False), encoding="utf-8")
+        write_markdown(merged, out, args.prompt)
+        return print(f"Combined {len(merged)} models into {out.relative_to(ROOT)} and {out.with_suffix('.md').relative_to(ROOT)}")
 
     models = [m for m in yaml.safe_load(Path(args.models).read_text(encoding="utf-8"))["models"] if m.get("enabled", True)]
     if args.only:
