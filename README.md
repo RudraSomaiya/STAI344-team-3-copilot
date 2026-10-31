@@ -19,6 +19,8 @@ Version 0: the starter pack, unchanged. It is a small chat page that sends your 
 | `prompts/transcript_to_actions_v*.yaml` | Versions of the meeting-notes-to-actions prompt. |
 | `evals/run_actions_eval.py` | Scores a prompt version against the meeting notes in `evals/data/meetings/`. |
 | `evals/test_actions_validation.py` | Tests for the action checks; runs without a model. |
+| `core/llm.py` | One `chat()` call for laptop models (Ollama) and cloud models (Groq, Gemini, OpenRouter). Cloud keys go in `.env` (copy `.env.example`). |
+| `evals/benchmark_models.py`, `evals/models.yaml` | Compares the models listed in `models.yaml` on the meeting notes (PM-68). |
 | `docs/` | Findings and design notes, e.g. `PM-42-transcript-to-actions.md`. |
 
 ## How to run it

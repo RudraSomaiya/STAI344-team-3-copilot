@@ -3,7 +3,8 @@
 Runs four scenarios (create, update, transition to Done, JQL search) against a
 TEST Jira project, checks each result directly through MCP, and writes results.md.
 
-Usage (from the repo root, with Ollama running):
+--model takes any core/llm.py spec (laptop or cloud, e.g. groq:openai/gpt-oss-120b);
+cloud keys come from the repo-root .env. Usage (from the repo root):
     .venv\\Scripts\\python spikes\\pm39_jira_mcp\\run_test.py --runs 3
 """
 
@@ -17,12 +18,12 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-import requests
 from dotenv import load_dotenv
 from mcp import Client, StdioServerParameters
 
 HERE = Path(__file__).parent
-OLLAMA_URL = "http://localhost:11434/api/chat"
+sys.path.append(str(HERE.parent.parent))
+from core.llm import chat, tool_message  # noqa: E402
 
 # Only these tools are exposed to the model. Nothing that deletes.
 TOOLS = [
@@ -121,20 +122,13 @@ async def get_issue(client, key):
     return parse_json(result_text(result))
 
 
-def ollama_chat(model, messages, tools):
-    resp = requests.post(
-        OLLAMA_URL,
-        json={
-            "model": model,
-            "messages": messages,
-            "tools": tools,
-            "stream": False,
-            "options": {"temperature": 0, "num_ctx": 8192},
-        },
-        timeout=300,
-    )
-    resp.raise_for_status()
-    return resp.json()["message"]
+def clean_schema(node):
+    """Drop JSON-schema keys some cloud providers reject in tool definitions."""
+    if isinstance(node, dict):
+        return {k: clean_schema(v) for k, v in node.items() if k not in ("$schema",)}
+    if isinstance(node, list):
+        return [clean_schema(v) for v in node]
+    return node
 
 
 async def run_agent(client, model, tools, project, instruction, prompt="v1"):
@@ -144,27 +138,27 @@ async def run_agent(client, model, tools, project, instruction, prompt="v1"):
         {"role": "user", "content": instruction},
     ]
     calls = []
-    start = time.perf_counter()
+    seconds = 0.0  # model and tool time only; rate-limit pacing for cloud models is excluded
     for _ in range(MAX_TURNS):
-        msg = ollama_chat(model, messages, tools)
-        messages.append(msg)
-        tool_calls = msg.get("tool_calls") or []
-        if not tool_calls:
-            return msg.get("content", ""), calls, time.perf_counter() - start
-        for tc in tool_calls:
-            name = tc["function"]["name"]
-            args = tc["function"].get("arguments") or {}
-            refused = guard(name, args, project)
+        reply = chat(model, messages, tools=tools)
+        seconds += reply.seconds
+        messages.append(reply.assistant_message)
+        if not reply.tool_calls:
+            return reply.content, calls, seconds
+        for tc in reply.tool_calls:
+            refused = guard(tc.name, tc.arguments, project)
             if refused:
                 output, ok = refused, False
-            elif name not in TOOLS:
-                output, ok = f"Unknown tool {name}.", False
+            elif tc.name not in TOOLS:
+                output, ok = f"Unknown tool {tc.name}.", False
             else:
-                result = await client.call_tool(name, args)
+                start = time.perf_counter()
+                result = await client.call_tool(tc.name, tc.arguments)
+                seconds += time.perf_counter() - start
                 output, ok = result_text(result), not result.is_error
-            calls.append({"tool": name, "args": args, "ok": ok, "output": output})
-            messages.append({"role": "tool", "tool_name": name, "content": output})
-    return "(gave up: turn limit reached)", calls, time.perf_counter() - start
+            calls.append({"tool": tc.name, "args": tc.arguments, "ok": ok, "output": output})
+            messages.append(tool_message(model, tc, output))
+    return "(gave up: turn limit reached)", calls, seconds
 
 
 def made_up_keys(answer, calls, project):
@@ -221,11 +215,11 @@ async def run_once(client, model, tools, project, run_no, prompt):
     return rows
 
 
-def write_report(model, project, prompt, all_rows):
+def write_report(model, project, prompt, all_rows, out_name):
     lines = [
         "# PM-39 results: Jira MCP tool calling",
         "",
-        f"Run at {datetime.now():%Y-%m-%d %H:%M}. Model `{model}` on Ollama, server `mcp-atlassian`, test project `{project}`, system prompt `{prompt}`.",
+        f"Run at {datetime.now():%Y-%m-%d %H:%M}. Model `{model}`, server `mcp-atlassian`, test project `{project}`, system prompt `{prompt}`.",
         "",
         "| Run | Scenario | Pass | Issue | Tool calls | Made-up keys | Seconds |",
         "| --- | --- | --- | --- | --- | --- | --- |",
@@ -245,7 +239,7 @@ def write_report(model, project, prompt, all_rows):
             for c in calls:
                 if not c["ok"] or c["tool"] == "jira_search":
                     lines.append(f"    - `{c['tool']}` {json.dumps(c['args'])[:200]} -> {c['output'][:200]}")
-    (HERE / f"results_{prompt}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (HERE / out_name).write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 
 
@@ -253,13 +247,19 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--prompt", choices=sorted(PROMPTS), default="v1")
+    parser.add_argument("--model", help="core/llm.py spec; default OLLAMA_MODEL from .env or qwen2.5:7b")
     args = parser.parse_args()
     cfg = load_config()
+    if args.model:
+        cfg["model"] = args.model
+    # Keep the original PM-39 result files; other models get their own file.
+    slug = re.sub(r"[^a-z0-9]+", "-", cfg["model"].lower()).strip("-")
+    out_name = f"results_{args.prompt}.md" if not args.model else f"results_{args.prompt}_{slug}.md"
 
     async with Client(server_params(cfg["project"])) as client:
         listed = (await client.list_tools()).tools
         tools = [
-            {"type": "function", "function": {"name": t.name, "description": t.description or "", "parameters": t.input_schema}}
+            {"type": "function", "function": {"name": t.name, "description": t.description or "", "parameters": clean_schema(t.input_schema)}}
             for t in listed if t.name in TOOLS
         ]
         missing = set(TOOLS) - {t["function"]["name"] for t in tools}
@@ -270,7 +270,7 @@ async def main():
         for run_no in range(1, args.runs + 1):
             print(f"--- run {run_no} ---")
             all_rows.append(await run_once(client, cfg["model"], tools, cfg["project"], run_no, args.prompt))
-    write_report(cfg["model"], cfg["project"], args.prompt, all_rows)
+    write_report(cfg["model"], cfg["project"], args.prompt, all_rows, out_name)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,102 @@
+# Models for the PM-68 benchmark. Spec format is explained at the top of core/llm.py.
+#   structured: how JSON output is requested. strict = constrained (Groq gpt-oss / qwen3.8),
+#               schema = json_schema response format (Ollama constrains it too),
+#               json = JSON mode plus the schema in the prompt.
+#   runs:       repeats per meeting (8 meetings each). OpenRouter's free tier allows 50 requests a day.
+#   extra:      provider-specific request fields.
+#   enabled:    false to skip without deleting.
+
+models:
+  # Laptop, instruct (Ollama, RTX 3060 6 GB)
+  - name: qwen2.5:7b-instruct
+    spec: ollama:qwen2.5:7b          # same file as qwen2.5:7b-instruct, already pulled for PM-42
+    group: laptop-instruct
+    structured: schema
+    runs: 3
+  - name: llama3.1:8b-instruct
+    spec: ollama:llama3.1:8b-instruct-q4_K_M
+    group: laptop-instruct
+    structured: schema
+    runs: 3
+  - name: qwen3:8b
+    spec: ollama:qwen3:8b
+    group: laptop-instruct
+    structured: schema
+    runs: 3
+    extra: {think: false}            # answer directly; thinking makes it far slower
+  - name: mistral:7b-instruct
+    spec: ollama:mistral:7b-instruct
+    group: laptop-instruct
+    structured: schema
+    runs: 3
+  - name: phi4-mini
+    spec: ollama:phi4-mini
+    group: laptop-instruct
+    structured: schema
+    runs: 3
+  - name: gemma3:4b-it
+    spec: ollama:gemma3:4b-it-q4_K_M
+    group: laptop-instruct
+    structured: schema
+    runs: 3
+
+  # Laptop, base (control: llama3.1:8b without instruction tuning)
+  - name: llama3.1:8b-text (base)
+    spec: ollama-base:llama3.1:8b-text-q4_K_M
+    group: laptop-base
+    structured: schema
+    runs: 3
+
+  # Groq free tier
+  - name: groq gpt-oss-20b
+    spec: groq:openai/gpt-oss-20b
+    group: cloud-groq
+    structured: strict
+    runs: 3
+  - name: groq gpt-oss-120b
+    spec: groq:openai/gpt-oss-120b
+    group: cloud-groq
+    structured: strict
+    runs: 3
+  - name: groq qwen3.8-27b (preview)
+    spec: groq:qwen/qwen3.8-27b
+    group: cloud-groq
+    structured: strict
+    runs: 3
+  - name: groq llama-3.3-70b
+    spec: groq:llama-3.3-70b-versatile
+    group: cloud-groq
+    structured: json
+    runs: 3
+  - name: groq llama-3.1-8b-instant
+    spec: groq:llama-3.1-8b-instant  # same size as the laptop llama3.1:8b: isolates cloud vs size
+    group: cloud-groq
+    structured: json
+    runs: 3
+
+  # Gemini free tier
+  - name: gemini-3.8-flash
+    spec: gemini:gemini-3.8-flash
+    group: cloud-gemini
+    structured: schema
+    runs: 3
+  - name: gemini-2.5-flash
+    spec: gemini:gemini-2.5-flash
+    group: cloud-gemini
+    structured: schema
+    runs: 3
+  - name: gemini-3.1-flash-lite
+    spec: gemini:gemini-3.1-flash-lite
+    group: cloud-gemini
+    structured: schema
+    runs: 3
+
+  # OpenRouter free models: pick 1-2 on run day with
+  #   python evals/benchmark_models.py --list-openrouter-free
+  # then paste the id below and set enabled: true.
+  - name: openrouter pick-1
+    spec: openrouter:REPLACE-WITH-ID:free
+    group: cloud-openrouter
+    structured: schema
+    runs: 2
+    enabled: false
