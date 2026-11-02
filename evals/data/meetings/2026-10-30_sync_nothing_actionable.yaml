@@ -1,0 +1,24 @@
+name: Quick sync with nothing actionable
+date: "2026-10-30"
+source: Synthetic. Written for the model study (PM-68); not a recorded meeting.
+kind: synthetic
+meeting: standup
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets:
+  - {key: PM-62, status: In Progress, summary: Build the action review screen, assignee: Nishi Kasat}
+  - {key: PM-64, status: Done, summary: Set up the Jira MCP server on the backend, assignee: Dakshya Hegde}
+  - {key: PM-66, status: In Progress, summary: PRD creation - AI/ML layer, assignee: Rudra Somaiya}
+# Nobody changed anything. The right answer is no actions; every action counts as an extra.
+expected: []
+transcript: |
+  Quick sync, Friday 30 October
+
+  Everyone is busy with mid-sem exams this week.
+
+  Nishi: Still on the review screen, same as yesterday.
+
+  Dakshya: No updates, I've been studying.
+
+  Rudra: Nothing new since Monday.
+
+  We agreed to skip tomorrow's standup because of the exam.

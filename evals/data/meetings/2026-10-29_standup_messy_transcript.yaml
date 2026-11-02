@@ -1,0 +1,37 @@
+name: Messy transcript with speaker numbers and small talk
+date: "2026-10-29"
+source: >
+  Synthetic. Written for the model study (PM-68) in the style of an OpenWhispr meeting transcript:
+  speaker numbers instead of names, filler words, off-topic chat and some Hinglish.
+kind: synthetic
+meeting: standup
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets:
+  - {key: PM-62, status: To Do, summary: Build the action review screen, assignee: Nishi Kasat}
+  - {key: PM-64, status: In Progress, summary: Set up the Jira MCP server on the backend, assignee: Dakshya Hegde}
+  - {key: PM-66, status: To Do, summary: PRD creation - AI/ML layer, assignee: Rudra Somaiya}
+# Speaker 1 is Rudra, Speaker 2 is Dakshya, Speaker 3 is Nishi; the model has to work that out from who is addressed.
+expected:
+  - type: transition
+    issue_key: PM-64
+    target_status: Done
+  - type: transition
+    issue_key: PM-62
+    target_status: In Progress
+  - type: transition
+    issue_key: PM-66
+    target_status: In Progress
+  - type: create
+    assignee: Rudra
+    keywords: [[demo], [script]]
+transcript: |
+  [00:00] Speaker 1: Okay, uh, can everyone hear me? Rudra here. Let's start.
+  [00:05] Speaker 2: Haan, audible.
+  [00:09] Speaker 1: Cool. So, um, Dakshya, you go first.
+  [00:12] Speaker 2: Yeah so the MCP server is, like, running on my machine now. It's done basically. I tested create and search, both worked.
+  [00:24] Speaker 3: Nice nice.
+  [00:26] Speaker 1: Nishi, what about you?
+  [00:28] Speaker 3: I started the review screen yesterday. Acha, the cards are showing, the buttons are left. Also did anyone watch the match last night?
+  [00:37] Speaker 2: Bro, don't spoil it.
+  [00:40] Speaker 1: Haha okay. From my side, I'll start the AI/ML PRD today. Also someone needs to write the demo script for Friday, so I'll take that.
+  [00:52] Speaker 1: Okay, that's it, thanks guys.

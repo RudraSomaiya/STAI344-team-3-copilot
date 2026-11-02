@@ -1,0 +1,35 @@
+name: Sprint 2 planning with rejected ideas
+date: "2026-10-26"
+source: Synthetic. Written for the model study (PM-68); not a recorded meeting.
+kind: synthetic
+meeting: planning
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets: []
+# The Slack bot, the mobile app and audio upload were rejected or postponed: tickets for them are extras.
+expected:
+  - type: create
+    assignee: Dakshya
+    keywords: [[api], [endpoint, endpoints, design, request, format]]
+  - type: create
+    assignee: Nishi
+    keywords: [[review], [screen, ui, page]]
+  - type: create
+    assignee: Rudra
+    keywords: [[llm, llms, model, models], [compare, comparison, results, benchmark, test, write]]
+  - type: create
+    assignee: Arya
+    keywords: [[test, tests, testing, cases], [api]]
+transcript: |
+  Sprint 2 planning, 26 October
+
+  We talked about adding a Slack bot so people can send their notes from Slack. Everyone agreed it is out of scope for this course, so we are not doing it.
+
+  Dakshya suggested a mobile app. Rejected: too much work for the six weeks we have left.
+
+  Next steps:
+  * (Dakshya Hegde) Design the Copilot API endpoints and share the request format
+  * (Nishi Kasat) Build the action review screen in the frontend
+  * (Rudra Somaiya) Compare at least ten LLMs and write up the results
+  * (Arya) Write test cases for the API
+
+  Decision: notes come in as pasted text for now. Audio upload waits for a later sprint.

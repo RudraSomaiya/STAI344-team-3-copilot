@@ -1,0 +1,140 @@
+{
+ "gemini-3.8-flash": {
+  "name": "gemini-3.8-flash",
+  "spec": "gemini:gemini-3.8-flash",
+  "group": "cloud-gemini",
+  "prompt": "v1",
+  "runs": 3,
+  "meetings": 8,
+  "summary": {
+   "calls": 3,
+   "errors": 3,
+   "planning_recall": null,
+   "standup_recall": null,
+   "extras": 0,
+   "actions": 0,
+   "failed_checks": 0,
+   "invented_keys": 0,
+   "unparseable": 0,
+   "avg_seconds": null,
+   "max_seconds": null,
+   "modes": [],
+   "unparseable_rate": null,
+   "passes": false
+  },
+  "records": [
+   {
+    "run": 1,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "error": "gemini HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota e"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "error": "gemini HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota e"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota e"
+   }
+  ]
+ },
+ "gemini-3.5-flash": {
+  "name": "gemini-3.5-flash",
+  "spec": "gemini:gemini-3.5-flash",
+  "group": "cloud-gemini",
+  "prompt": "v1",
+  "runs": 3,
+  "meetings": 8,
+  "summary": {
+   "calls": 4,
+   "errors": 3,
+   "planning_recall": 1.0,
+   "standup_recall": null,
+   "extras": 0,
+   "actions": 4,
+   "failed_checks": 0,
+   "invented_keys": 0,
+   "unparseable": 0,
+   "avg_seconds": 37.7,
+   "max_seconds": 37.7,
+   "modes": [
+    "schema"
+   ],
+   "unparseable_rate": 0.0,
+   "passes": false
+  },
+  "records": [
+   {
+    "run": 1,
+    "meeting": "2026-10-19_sprint1_planning",
+    "kind": "real",
+    "type": "planning",
+    "seconds": 37.67,
+    "mode": "schema",
+    "raw": "{\"actions\":[{\"evidence\":\"(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Research Jira copilot and prepare debate points\",\"description\":null,\"assignee\":\"Nishi Kasat\",\"target_status\":null,\"blocker\":null},{\"evidence\":\"(Nishi Kasat) Think of and share ways to make the Jira idea more extensive\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Propose ways to make the Jira idea more extensive\",\"description\":null,\"assignee\":\"Nishi Kasat\",\"target_status\":null,\"blocker\":null},{\"evidence\":\"(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Research Gmail copilot and prepare debate points\",\"description\":null,\"assignee\":\"Rudra Somaiya\",\"target_status\":null,\"blocker\":null},{\"evidence\":\"(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive\",\"type\":\"create\",\"issue_key\":null,\"summary\":\"Propose ways to make the Gmail idea more extensive\",\"description\":null,\"assignee\":\"Rudra Somaiya\",\"target_status\":null,\"blocker\":null}]}",
+    "unparseable": false,
+    "found": 4,
+    "required": 4,
+    "extras": 0,
+    "actions": 4,
+    "failed_checks": 0,
+    "invented": 0,
+    "proposed": [
+     {
+      "evidence": "(Nishi Kasat) Research the Jira copilot and bring points in its support and against Gmail",
+      "type": "create",
+      "summary": "Research Jira copilot and prepare debate points",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Nishi Kasat) Think of and share ways to make the Jira idea more extensive",
+      "type": "create",
+      "summary": "Propose ways to make the Jira idea more extensive",
+      "assignee": "Nishi Kasat"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Research the Gmail copilot and bring points in its support and against Jira",
+      "type": "create",
+      "summary": "Research Gmail copilot and prepare debate points",
+      "assignee": "Rudra Somaiya"
+     },
+     {
+      "evidence": "(Rudra Somaiya) Think of and share ways to make the Gmail idea more extensive",
+      "type": "create",
+      "summary": "Propose ways to make the Gmail idea more extensive",
+      "assignee": "Rudra Somaiya"
+     }
+    ]
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-20_idea_decision",
+    "kind": "real",
+    "type": "planning",
+    "error": "gemini HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota e"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-21_standup_synthetic",
+    "kind": "synthetic",
+    "type": "standup",
+    "error": "gemini HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota e"
+   },
+   {
+    "run": 1,
+    "meeting": "2026-10-26_sprint2_planning_rejected_ideas",
+    "kind": "synthetic",
+    "type": "planning",
+    "error": "gemini HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota e"
+   }
+  ]
+ }
+}

@@ -6,18 +6,16 @@ keys and write bad queries when left unchecked.
 """
 
 import difflib
-import json
 import re
-import time
 from datetime import date
 from pathlib import Path
 from typing import Literal
 
-import requests
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
+from core.llm import chat, parse_json_object
+
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 Status = Literal["To Do", "In Progress", "In Review", "Done"]
@@ -50,28 +48,39 @@ def format_tickets(tickets):
     return "\n".join(f"- {t['key']} [{t['status']}] {t['summary']} (assignee: {t.get('assignee') or 'none'})" for t in tickets)
 
 
-def extract_actions(transcript, tickets, roster, model="qwen2.5:7b", prompt_version="v1", today=None):
-    """Ask the model for an ActionPlan. Returns (plan, seconds)."""
+def build_messages(transcript, tickets, roster, prompt_version="v1", today=None):
     system = load_prompt(prompt_version).format(
         today=today or date.today().isoformat(),
         roster=", ".join(roster),
         tickets=format_tickets(tickets),
     )
-    start = time.perf_counter()
-    resp = requests.post(
-        OLLAMA_CHAT_URL,
-        json={
-            "model": model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": transcript}],
-            "format": ActionPlan.model_json_schema(),  # Ollama constrains the output to this schema
-            "stream": False,
-            "options": {"temperature": 0, "num_ctx": 8192},
-        },
-        timeout=300,
-    )
-    resp.raise_for_status()
-    plan = ActionPlan.model_validate(json.loads(resp.json()["message"]["content"]))
-    return plan, time.perf_counter() - start
+    return [{"role": "system", "content": system}, {"role": "user", "content": transcript}]
+
+
+def extract_actions_detailed(transcript, tickets, roster, model="qwen2.5:7b", prompt_version="v1",
+                             today=None, structured="schema", extra=None):
+    """Ask the model for an ActionPlan without raising on bad output.
+
+    Returns a dict: plan (ActionPlan or None), seconds, mode (how JSON was requested),
+    error (why the reply could not be used, or None) and raw (the reply text).
+    `model` is a core.llm spec such as "qwen2.5:7b" or "groq:openai/gpt-oss-20b".
+    """
+    messages = build_messages(transcript, tickets, roster, prompt_version, today)
+    result = chat(model, messages, schema=ActionPlan.model_json_schema(), structured=structured, extra=extra)
+    out = {"plan": None, "seconds": result.seconds, "mode": result.mode, "error": None, "raw": result.content}
+    try:
+        out["plan"] = ActionPlan.model_validate(parse_json_object(result.content))
+    except (ValueError, ValidationError) as e:  # JSONDecodeError is a ValueError
+        out["error"] = f"unparseable output: {str(e).splitlines()[0][:160]}"
+    return out
+
+
+def extract_actions(transcript, tickets, roster, model="qwen2.5:7b", prompt_version="v1", today=None):
+    """Ask the model for an ActionPlan. Returns (plan, seconds); raises ValueError on unusable output."""
+    out = extract_actions_detailed(transcript, tickets, roster, model, prompt_version, today)
+    if out["error"]:
+        raise ValueError(out["error"])
+    return out["plan"], out["seconds"]
 
 
 def _normalize(text):
