@@ -1,0 +1,6 @@
+[theme]
+# Plum accent from the PRD's Alabaster Plum theme. Light/dark: ⋮ menu > Settings.
+primaryColor = "#7B4FC9"
+
+[client]
+toolbarMode = "minimal"
