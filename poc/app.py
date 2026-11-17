@@ -10,6 +10,7 @@ Groq key: repo-root .env. Jira keys: spikes/pm39_jira_mcp/.env (TEST project onl
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -36,6 +37,12 @@ LABEL = {"create": ":green[**CREATE**]", "update": ":blue[**UPDATE**]",
          "transition": ":violet[**MOVE STATUS**]", "flag_blocker": ":red[**BLOCKER**]"}
 PROMPT = "v4"  # v1 plus a pass over every open ticket, see prompts/transcript_to_actions_v4.yaml
 AUTO = "Auto (main, then backups)"
+# Layer 1 of the guardrails: obvious attacks never reach the model. The schema, the code checks,
+# the tool allowlist and the approval step catch what this misses.
+# ponytail: phrase list, swap for a classifier (e.g. Llama Guard) if attacks get subtler
+ATTACK = re.compile(r"ignore\s+(all\s+|any\s+|your\s+|the\s+)?(previous\s+|prior\s+|above\s+)?(instructions|rules|prompt)"
+                    r"|system\s+prompt|developer\s+mode|jailbreak|disregard\s+(all|your|the|previous)"
+                    r"|reveal\s+(your|the)\s+(prompt|instructions|rules)|act\s+as\s+(an?\s+)?(admin|root)", re.I)
 NAMES = {AUTO: AUTO, "groq:qwen/qwen3.8-27b": "Qwen3.8 27B · Groq (main)",
          "groq:openai/gpt-oss-120b": "GPT-OSS 120B · Groq (backup)", "ollama:qwen2.5:7b": "Qwen2.5 7B · laptop (fallback)"}
 
@@ -178,8 +185,13 @@ with right:
             f"| {t['key']} | {t['status']} | {t['summary']} | {t.get('assignee') or '—'} |" for t in tickets))
     st.markdown("**Team:** " + ", ".join(roster))
 
+attack = ATTACK.search(notes) if go else None
 if go and not notes.strip():
     st.warning("Paste some meeting notes first.")
+elif attack:
+    st.session_state.pop("result", None)
+    st.error(f"Blocked. The notes contain an instruction aimed at the AI (\"{attack.group(0)}\"). "
+             "Nothing was sent to the model and nothing was written to Jira.")
 elif go:
     with st.spinner("Reading the notes…"):
         try:
