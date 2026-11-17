@@ -1,6 +1,7 @@
 [theme]
-# Plum accent from the PRD's Alabaster Plum theme. Light/dark: ⋮ menu > Settings.
-primaryColor = "#7B4FC9"
-
-[client]
-toolbarMode = "minimal"
+# Dark by default (the PRD's Void Aubergine palette). Switch with the menu (top right) > Settings > Theme.
+base = "dark"
+primaryColor = "#A27BEA"
+backgroundColor = "#15111C"
+secondaryBackgroundColor = "#221A2E"
+textColor = "#ECE6F5"

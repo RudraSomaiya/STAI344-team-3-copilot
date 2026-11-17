@@ -32,7 +32,12 @@ SAMPLES = {yaml.safe_load(p.read_text(encoding="utf-8"))["name"]: p
 MODELS = [("groq:qwen/qwen3.8-27b", "json"), ("groq:openai/gpt-oss-120b", "strict"), ("ollama:qwen2.5:7b", "schema")]
 TOOLS = ["jira_search", "jira_get_issue", "jira_create_issue", "jira_update_issue",
          "jira_get_transitions", "jira_transition_issue", "jira_add_comment"]
-ICON = {"create": "🆕", "update": "✏️", "transition": "➡️", "flag_blocker": "⛔"}
+LABEL = {"create": ":green[**CREATE**]", "update": ":blue[**UPDATE**]",
+         "transition": ":violet[**MOVE STATUS**]", "flag_blocker": ":red[**BLOCKER**]"}
+PROMPT = "v4"  # v1 plus a pass over every open ticket, see prompts/transcript_to_actions_v4.yaml
+AUTO = "Auto (main, then backups)"
+NAMES = {AUTO: AUTO, "groq:qwen/qwen3.8-27b": "Qwen3.8 27B · Groq (main)",
+         "groq:openai/gpt-oss-120b": "GPT-OSS 120B · Groq (backup)", "ollama:qwen2.5:7b": "Qwen2.5 7B · laptop (fallback)"}
 
 
 # ---------- Jira through mcp-atlassian (no LLM here: code decides every call) ----------
@@ -108,16 +113,17 @@ def apply_actions(actions, tickets):
 
 # ---------- AI: propose, then check in code ----------
 
-def propose(notes, tickets, roster):
+def propose(notes, tickets, roster, models):
     errors = []
-    for spec, structured in MODELS:
+    for spec, structured in models:
         try:
-            out = extract_actions_detailed(notes, tickets, roster, model=spec, structured=structured)
+            out = extract_actions_detailed(notes, tickets, roster, model=spec, structured=structured,
+                                           prompt_version=PROMPT)
         except LLMError as e:
-            errors.append(f"{spec}: {e}")
+            errors.append(f"{NAMES[spec]}: {e}")
             continue
         if out["error"]:
-            errors.append(f"{spec}: {out['error']}")
+            errors.append(f"{NAMES[spec]}: {out['error']}")
             continue
         return out["plan"], validate_plan(out["plan"], notes, tickets, roster), spec, out["seconds"], errors
     raise RuntimeError("Every model failed:\n" + "\n".join(errors))
@@ -125,8 +131,8 @@ def propose(notes, tickets, roster):
 
 # ---------- UI ----------
 
-st.set_page_config(page_title="Jira Copilot", page_icon="🧭", layout="wide")
-st.title("🧭 Jira Copilot")
+st.set_page_config(page_title="Jira Copilot", layout="wide")
+st.title("Jira Copilot")
 st.caption("Paste meeting notes. The AI proposes Jira changes, code checks them, you approve, then they go to Jira.")
 
 with st.sidebar:
@@ -138,12 +144,13 @@ with st.sidebar:
         sample = SAMPLES[st.selectbox("Sample meeting", names, index=next(
             (i for i, n in enumerate(names) if n.startswith("Standup with done")), 0))]
     st.divider()
-    st.markdown("**Models, in order**")
-    st.markdown("\n".join(f"{i}. `{m}`" for i, (m, _) in enumerate(MODELS, 1)))
+    choice = st.radio("Model", [AUTO] + [m for m, _ in MODELS], format_func=NAMES.get,
+                      help="Auto tries the main model first and falls back if it fails. Pick one to compare models.")
+    models = MODELS if choice == AUTO else [m for m in MODELS if m[0] == choice]
     st.caption("The model never writes to Jira. Apply runs fixed code through mcp-atlassian.")
 
 if live:
-    if "tickets" not in st.session_state or st.sidebar.button("↻ Refresh tickets"):
+    if "tickets" not in st.session_state or st.sidebar.button("Refresh tickets"):
         with st.spinner("Reading open tickets from Jira…"):
             st.session_state.tickets = fetch_tickets()
     tickets, roster, transcript, source = st.session_state.tickets, ROSTER, "", "live"
@@ -160,7 +167,7 @@ left, right = st.columns([3, 2], gap="large")
 with left:
     notes = st.text_area("Meeting notes", transcript, height=320, key=f"notes-{source}",
                          placeholder="Paste standup or meeting notes that mention the tickets on the right…")
-    go = st.button("✨ Propose actions", type="primary")
+    go = st.button("Propose actions", type="primary")
 with right:
     st.markdown(f"**Open tickets** ({len(tickets)})")
     # ponytail: markdown table, st.dataframe needs pyarrow, which is broken in this venv (numpy 1.x)
@@ -176,7 +183,7 @@ if go and not notes.strip():
 elif go:
     with st.spinner("Reading the notes…"):
         try:
-            st.session_state.result = propose(notes, tickets, roster) + (tickets, live)
+            st.session_state.result = propose(notes, tickets, roster, models) + (tickets, live)
         except RuntimeError as e:
             st.session_state.pop("result", None)
             st.error(str(e))
@@ -192,7 +199,7 @@ if "result" in st.session_state:
     status_of = {t["key"]: t["status"] for t in r_tickets}
 
     st.subheader(f"Review · {len(ok)} proposed, {len(dropped)} dropped by checks")
-    st.caption(f"`{spec}` · {seconds:.1f} s")
+    st.caption(f"{NAMES[spec]} · {seconds:.1f} s")
     if errors:
         st.warning("Used a fallback model. Earlier models failed:\n\n" + "\n\n".join(errors))
     if not plan.actions:
@@ -202,7 +209,7 @@ if "result" in st.session_state:
     cols = st.columns(2)
     for n, (i, a) in enumerate(ok):
         with cols[n % 2].container(border=True):
-            head = f"{ICON[a.type]} **{a.type.replace('_', ' ').title()}**"
+            head = LABEL[a.type]
             if a.issue_key:
                 head += f" · `{a.issue_key}`"
             st.markdown(head)
@@ -213,7 +220,9 @@ if "result" in st.session_state:
             if a.type == "flag_blocker":
                 st.markdown(f"Blocked by: {a.blocker}")
             if a.type == "create":
-                st.markdown(f"👤 {a.assignee}" if a.assignee else "⚠️ **Unassigned**")
+                st.markdown(f"Assignee: {a.assignee}" if a.assignee else ":orange[**Unassigned**]")
+            if a.type in ("transition", "update") and a.description:
+                st.markdown(f"*Why:* {a.description}")
             st.caption(f"“{a.evidence}”")
             if st.checkbox("Approve", value=True, key=f"ok-{i}-{id(plan)}"):
                 approved.append(a)
@@ -222,19 +231,19 @@ if "result" in st.session_state:
         with st.expander(f"Dropped by checks ({len(dropped)})"):
             for i, whys in dropped.items():
                 a = plan.actions[i]
-                st.markdown(f"{ICON[a.type]} {a.type} {a.issue_key or a.summary or ''} — " + "; ".join(whys))
+                st.markdown(f"{LABEL[a.type]} {a.issue_key or a.summary or ''} — " + "; ".join(whys))
 
     if ok and "applied" not in st.session_state:  # apply once per proposal, never twice
         if r_live:
-            if st.button(f"🚀 Apply {len(approved)} to Jira", type="primary", disabled=not approved):
+            if st.button(f"Apply {len(approved)} to Jira", type="primary", disabled=not approved):
                 with st.spinner("Writing to Jira…"):
                     st.session_state.applied = apply_actions(approved, r_tickets)
                 st.session_state.pop("tickets", None)  # re-read the board next run
         else:
-            st.button("🚀 Apply to Jira", disabled=True,
+            st.button("Apply to Jira", disabled=True,
                       help="Sample tickets are not in Jira. Turn on Live Jira to apply.")
 
 if "applied" in st.session_state:
     st.subheader("Results")
     for a, done, msg in st.session_state.applied:
-        (st.success if done else st.error)(f"{ICON[a.type]} {a.type}: {msg}")
+        (st.success if done else st.error)(f"{a.type.replace('_', ' ')}: {msg}")
