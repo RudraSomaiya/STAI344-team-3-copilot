@@ -1,7 +1,7 @@
 [theme]
-# Dark by default (the PRD's Void Aubergine palette). Switch with the menu (top right) > Settings > Theme.
 base = "dark"
-primaryColor = "#A27BEA"
-backgroundColor = "#15111C"
-secondaryBackgroundColor = "#221A2E"
-textColor = "#ECE6F5"
+primaryColor = "#C9DA40"
+backgroundColor = "#120F17"
+secondaryBackgroundColor = "#19101E"
+textColor = "#F7F2FA"
+font = "sans serif"
