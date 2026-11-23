@@ -1,12 +1,14 @@
 """Shared Pytest Fixtures for Jira Integration Tests.
 
-Provides an offline, deterministic mock MCP transport simulating mcp-atlassian.
+Provides an offline, deterministic mock MCP transport simulating mcp-atlassian for all 7 allowed tools.
 Requires zero live credentials or network access.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 from typing import Any, Dict, List, Optional
 
 import pytest
@@ -30,6 +32,11 @@ class MockMcpTransport:
         self.fail_comment: bool = False
         self.fail_readback: bool = False
         self.mismatch_readback: bool = False
+        self.simulate_timeout: bool = False
+        self.simulate_timeout_once: bool = False
+        self.timeout_tool_name: Optional[str] = None
+        self.simulate_401: bool = False
+        self.simulate_403: bool = False
         self.custom_error: Optional[str] = None
         self.available_transitions: List[Dict[str, Any]] = [
             {"id": "11", "name": "To Do", "to": {"name": "To Do"}},
@@ -41,11 +48,44 @@ class MockMcpTransport:
     async def call_tool(self, name: str, arguments: Dict[str, Any]) -> CallToolResult:
         self.call_history.append((name, arguments))
 
+        if self.simulate_401:
+            return CallToolResult(
+                content=[TextContent(type="text", text="Client error '401 Unauthorized' for url: https://api.atlassian.com")],
+                is_error=True,
+            )
+
+        if self.simulate_403:
+            return CallToolResult(
+                content=[TextContent(type="text", text="Client error '403 Forbidden': user does not have permission to modify issues in project TEST.")],
+                is_error=True,
+            )
+
         if self.custom_error:
             return CallToolResult(
                 content=[TextContent(type="text", text=self.custom_error)],
                 is_error=True,
             )
+
+        # Timeout simulation
+        if self.simulate_timeout or (self.simulate_timeout_once and name == self.timeout_tool_name):
+            if self.simulate_timeout_once:
+                self.simulate_timeout_once = False  # Only time out on first call
+            # Simulate write occurring in Jira right before connection timed out
+            if name == "jira_create_issue":
+                project_key = arguments.get("project_key", "TEST").upper()
+                self.issue_counter += 1
+                key = f"{project_key}-{self.issue_counter}"
+                self.issues[key] = {
+                    "key": key,
+                    "summary": arguments.get("summary", ""),
+                    "description": arguments.get("description"),
+                    "assignee": arguments.get("assignee"),
+                    "status": {"name": "To Do"},
+                    "issuetype": {"name": "Task"},
+                    "labels": [],
+                    "comments": [],
+                }
+            raise asyncio.TimeoutError("Connection to mcp-atlassian timed out.")
 
         if name == "jira_create_issue":
             if self.fail_create:
@@ -157,6 +197,24 @@ class MockMcpTransport:
             issue.setdefault("comments", []).append(comment)
             return CallToolResult(
                 content=[TextContent(type="text", text=json.dumps({"key": key, "comment_id": "123"}))],
+                is_error=False,
+            )
+
+        if name == "jira_search":
+            jql = arguments.get("jql", "")
+            matched_issues = []
+            for issue in self.issues.values():
+                # Extract summary from JQL like summary ~ "..."
+                match = re.search(r'summary\s*~\s*"([^"]+)"', jql)
+                if match:
+                    term = match.group(1).lower()
+                    if term in issue.get("summary", "").lower():
+                        matched_issues.append(issue)
+                else:
+                    matched_issues.append(issue)
+
+            return CallToolResult(
+                content=[TextContent(type="text", text=json.dumps({"issues": matched_issues, "total": len(matched_issues)}))],
                 is_error=False,
             )
 
