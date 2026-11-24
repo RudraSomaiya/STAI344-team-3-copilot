@@ -3,24 +3,40 @@
 Implements Jira issue operations through the community mcp-atlassian server:
 - Prototype Jira issue creation (PM-91)
 - Jira field mapping and multi-action execution (PM-92): create, update, transition, flag_blocker
-
-Enforces:
-1. Application-level project write guard (TEST only by default).
-2. Omission of assignee parameter for unassigned issues.
-3. Read-back verification via jira_get_issue before confirming success.
+- Reliability, Idempotency, and Audit Logging (PM-93):
+  1. Idempotency Guard (at-most-once execution; pluggable ActionResultStore).
+  2. Read-Before-Retry on Timeout (inspects Jira before retrying).
+  3. Partial Batch Resilience (one failed action does not halt the batch).
+  4. Safe Error Codes and Structured Redacted Audit Logging.
 """
 
 from __future__ import annotations
 
 import logging
 import re
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from backend.jira.client import JiraMcpClient, find_first_key
 from backend.jira.config import JiraConfig, ProjectNotAllowlistedError
+from backend.jira.logging import AuditTimer, JiraAuditLogger
 from backend.jira.mapper import ActionMappingPlan, FieldMappingError, JiraFieldMapper
+from backend.jira.reliability import (
+    ERR_ACTION_NOT_APPROVED,
+    ERR_AUTHENTICATION_FAILED,
+    ERR_INTERNAL_ERROR,
+    ERR_PERMISSION_DENIED,
+    ERR_PROJECT_NOT_ALLOWLISTED,
+    ERR_READBACK_FAILED,
+    ERR_TIMEOUT,
+    ActionResultStore,
+    InMemoryResultStore,
+    JiraReliabilityManager,
+    RetryPolicy,
+    classify_error,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +50,7 @@ class JiraActionResult:
     jira_url: Optional[str] = None
     verified_readback: bool = False
     error: Optional[str] = None
+    action_id: Optional[str] = None
     details: Dict[str, Any] = field(default_factory=dict)
     applied_at: str = ""
 
@@ -52,12 +69,25 @@ class JiraCreateResult:
 
 
 class JiraIssueService:
-    """Service handling Jira issue lifecycle operations via MCP."""
+    """Service handling Jira issue lifecycle operations via MCP with full reliability."""
 
-    def __init__(self, config: JiraConfig, client: JiraMcpClient):
+    def __init__(
+        self,
+        config: JiraConfig,
+        client: JiraMcpClient,
+        result_store: Optional[ActionResultStore] = None,
+        retry_policy: Optional[RetryPolicy] = None,
+        audit_logger: Optional[JiraAuditLogger] = None,
+    ):
         self.config = config
         self.client = client
         self.mapper = JiraFieldMapper(config=self.config)
+        self.audit_logger = audit_logger or JiraAuditLogger()
+        self.reliability = JiraReliabilityManager(
+            result_store=result_store or InMemoryResultStore(),
+            retry_policy=retry_policy or RetryPolicy(),
+            audit_logger=self.audit_logger,
+        )
 
     def _extract_issue_key(self, project_key: str, data: Optional[Dict[str, Any]], text: str) -> Optional[str]:
         """Extract created issue key from tool JSON or text output."""
@@ -121,58 +151,260 @@ class JiraIssueService:
             created_at=res.applied_at,
         )
 
-    async def apply_action(self, action: Any, project_key: str = "TEST") -> JiraActionResult:
+    async def apply_actions(
+        self,
+        actions: List[Any],
+        project_key: str = "TEST",
+        request_id: Optional[str] = None,
+    ) -> List[JiraActionResult]:
         """
-        Execute an approved Action proposal against Jira via MCP (PM-92).
-        Supports: create, update, transition, flag_blocker.
-        Always verifies the write with read-back (jira_get_issue) before confirming success.
+        Execute a batch of approved actions with partial failure resilience (PM-93).
+        One failed action does NOT prevent other approved actions from being processed.
+        """
+        req_id = request_id or f"req_{uuid.uuid4().hex[:8]}"
+        results: List[JiraActionResult] = []
+
+        for action in actions:
+            try:
+                res = await self.apply_action(action, project_key=project_key, request_id=req_id)
+                results.append(res)
+            except Exception as exc:
+                logger.error("[%s] Unexpected exception applying action: %s", req_id, exc)
+                act_type = getattr(action, "type", "unknown") if hasattr(action, "type") else action.get("type", "unknown")
+                act_id = getattr(action, "id", None) if hasattr(action, "id") else action.get("id")
+                safe_code, _ = classify_error(str(exc))
+                results.append(
+                    JiraActionResult(
+                        outcome="failed",
+                        action_type=act_type,
+                        action_id=act_id,
+                        verified_readback=False,
+                        error=f"Internal failure: {exc}",
+                        details={"safe_error_code": safe_code},
+                        applied_at=datetime.now(timezone.utc).isoformat(),
+                    )
+                )
+
+        return results
+
+    async def apply_action(
+        self,
+        action: Any,
+        project_key: str = "TEST",
+        request_id: Optional[str] = None,
+        timeout_seconds: float = 30.0,
+    ) -> JiraActionResult:
+        """
+        Execute an approved Action proposal against Jira via MCP with full reliability safeguards:
+        - Idempotency: already-applied actions return stored results without executing again.
+        - Read-Before-Retry on Timeout: verifies state before retrying.
+        - Read-Back Verification: 100% of reported successes are verified.
+        - Structured Redacted Audit Logging.
         """
         now_iso = datetime.now(timezone.utc).isoformat()
+        req_id = request_id or f"req_{uuid.uuid4().hex[:8]}"
 
-        # Step 1: Map action to MCP tool plan and validate fields
+        action_id = getattr(action, "id", None) if hasattr(action, "id") else (
+            action.get("id") if isinstance(action, dict) else None
+        )
+
+        # 1. Idempotency Check (PRD Section 9.4 & 13)
+        stored_result = await self.reliability.check_idempotency(action_id)
+        if stored_result:
+            logger.info("[%s] Idempotency: Action %s already applied. Returning stored result.", req_id, action_id)
+            self.audit_logger.log_event(
+                request_id=req_id,
+                action_type=getattr(stored_result, "action_type", "unknown"),
+                tool_name=None,
+                issue_key=getattr(stored_result, "jira_key", None),
+                outcome="success",
+                duration_ms=0.0,
+                message="Idempotent replay: returned stored result.",
+            )
+            return stored_result
+
+        # 2. Map action and validate
         try:
             plan: ActionMappingPlan = self.mapper.map_action(action, project_key=project_key)
         except (FieldMappingError, ProjectNotAllowlistedError) as exc:
-            logger.warning("Field mapping or allowlist rejection: %s", exc)
-            return JiraActionResult(
+            logger.warning("[%s] Field mapping or allowlist rejection: %s", req_id, exc)
+            safe_code, _ = classify_error(str(exc))
+            fail_res = JiraActionResult(
                 outcome="failed",
                 action_type=getattr(action, "type", "unknown") if hasattr(action, "type") else action.get("type", "unknown"),
+                action_id=action_id,
                 jira_key=getattr(action, "issue_key", None) if hasattr(action, "issue_key") else action.get("issue_key"),
                 verified_readback=False,
                 error=str(exc),
+                details={"safe_error_code": safe_code},
                 applied_at=now_iso,
             )
+            self.audit_logger.log_event(
+                request_id=req_id,
+                action_type=fail_res.action_type,
+                outcome="failed",
+                duration_ms=0.0,
+                safe_error_code=safe_code,
+                message=str(exc),
+            )
+            return fail_res
 
-        # Step 2: Execute based on action type
+        # 3. Define execution & read-before-retry verification functions
+        execute_fn = lambda: self._execute_plan_dispatch(plan, project_key, now_iso, action_id)
+        verify_fn = lambda: self._verify_action_state(plan, project_key, now_iso, action_id)
+
+        # 4. Execute with read-before-retry reliability
+        result = await self.reliability.execute_with_read_before_retry(
+            request_id=req_id,
+            action_type=plan.action_type,
+            issue_key=plan.issue_key,
+            execute_fn=execute_fn,
+            verify_fn=verify_fn,
+            timeout_seconds=timeout_seconds,
+        )
+
+        # 5. Persist success for idempotency
+        if result and result.outcome == "success":
+            await self.reliability.record_result(action_id, result)
+
+        return result
+
+    async def _execute_plan_dispatch(
+        self,
+        plan: ActionMappingPlan,
+        project_key: str,
+        timestamp: str,
+        action_id: Optional[str],
+    ) -> JiraActionResult:
+        """Dispatch plan to type-specific executor."""
         if plan.action_type == "create":
-            return await self._execute_create(plan, project_key, now_iso)
+            return await self._execute_create(plan, project_key, timestamp, action_id)
         elif plan.action_type == "update":
-            return await self._execute_update(plan, now_iso)
+            return await self._execute_update(plan, timestamp, action_id)
         elif plan.action_type == "transition":
-            return await self._execute_transition(plan, now_iso)
+            return await self._execute_transition(plan, timestamp, action_id)
         elif plan.action_type == "flag_blocker":
-            return await self._execute_flag_blocker(plan, now_iso)
+            return await self._execute_flag_blocker(plan, timestamp, action_id)
 
         return JiraActionResult(
             outcome="failed",
             action_type=plan.action_type,
+            action_id=action_id,
             verified_readback=False,
             error=f"Unsupported action type: {plan.action_type}",
-            applied_at=now_iso,
+            applied_at=timestamp,
         )
 
-    async def _execute_create(self, plan: ActionMappingPlan, project_key: str, timestamp: str) -> JiraActionResult:
+    async def _verify_action_state(
+        self,
+        plan: ActionMappingPlan,
+        project_key: str,
+        timestamp: str,
+        action_id: Optional[str],
+    ) -> Tuple[bool, Optional[JiraActionResult]]:
+        """
+        Read-before-retry verification: checks Jira state after a timeout to see if write succeeded.
+        """
+        if plan.action_type == "create":
+            expected_summary = plan.expected_values.get("summary", "")
+            search_jql = f'project = {project_key} AND summary ~ "{expected_summary}" ORDER BY created DESC'
+            res = await self.client.call_tool("jira_search", {"jql": search_jql})
+            if res.success:
+                issues = find_first_key(res.data, "issues") or []
+                if isinstance(issues, list) and issues:
+                    found_issue = issues[0]
+                    found_key = find_first_key(found_issue, "key")
+                    found_summary = find_first_key(found_issue, "summary")
+                    if found_key and expected_summary.lower() in str(found_summary).lower():
+                        jira_url = f"{self.config.jira_url}/browse/{found_key}" if self.config.jira_url else None
+                        return True, JiraActionResult(
+                            outcome="success",
+                            action_type="create",
+                            action_id=action_id,
+                            jira_key=found_key,
+                            jira_url=jira_url,
+                            verified_readback=True,
+                            details={"timeout_recovered": True},
+                            applied_at=timestamp,
+                        )
+            return False, None
+
+        elif plan.action_type in {"update", "transition", "flag_blocker"}:
+            issue_key = plan.issue_key
+            if not issue_key:
+                return False, None
+
+            res = await self.client.call_tool("jira_get_issue", {"issue_key": issue_key})
+            if not res.success or not res.data:
+                return False, None
+
+            data = res.data
+
+            if plan.action_type == "update":
+                if "summary" in plan.expected_values:
+                    current_sum = find_first_key(data, "summary")
+                    if current_sum and plan.expected_values["summary"].lower() in str(current_sum).lower():
+                        return True, JiraActionResult(
+                            outcome="success",
+                            action_type="update",
+                            action_id=action_id,
+                            jira_key=issue_key,
+                            verified_readback=True,
+                            details={"timeout_recovered": True},
+                            applied_at=timestamp,
+                        )
+
+            elif plan.action_type == "transition":
+                target = plan.expected_values.get("target_status", "")
+                status_obj = find_first_key(data, "status")
+                status_name = status_obj.get("name") if isinstance(status_obj, dict) else str(status_obj or "")
+                if status_name and status_name.strip().lower() == target.strip().lower():
+                    return True, JiraActionResult(
+                        outcome="success",
+                        action_type="transition",
+                        action_id=action_id,
+                        jira_key=issue_key,
+                        verified_readback=True,
+                        details={"timeout_recovered": True},
+                        applied_at=timestamp,
+                    )
+
+            elif plan.action_type == "flag_blocker":
+                labels = find_first_key(data, "labels") or []
+                if isinstance(labels, list) and any(str(l).lower() == "blocked" for l in labels):
+                    return True, JiraActionResult(
+                        outcome="success",
+                        action_type="flag_blocker",
+                        action_id=action_id,
+                        jira_key=issue_key,
+                        verified_readback=True,
+                        details={"timeout_recovered": True},
+                        applied_at=timestamp,
+                    )
+
+        return False, None
+
+    async def _execute_create(
+        self,
+        plan: ActionMappingPlan,
+        project_key: str,
+        timestamp: str,
+        action_id: Optional[str],
+    ) -> JiraActionResult:
         """Execute create action and verify via read-back."""
         tool_call = plan.tool_calls[0]
         create_res = await self.client.call_tool(tool_call.tool_name, tool_call.arguments)
 
         if not create_res.success:
             err = create_res.error_message or create_res.output_text or "jira_create_issue tool call failed."
+            safe_code, _ = classify_error(err)
             return JiraActionResult(
                 outcome="failed",
                 action_type="create",
+                action_id=action_id,
                 verified_readback=False,
                 error=err,
+                details={"safe_error_code": safe_code},
                 applied_at=timestamp,
             )
 
@@ -181,8 +413,10 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="create",
+                action_id=action_id,
                 verified_readback=False,
                 error="Jira issue creation succeeded but no issue key was returned.",
+                details={"safe_error_code": ERR_INTERNAL_ERROR},
                 applied_at=timestamp,
             )
 
@@ -192,9 +426,11 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="create",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=f"Read-back verification failed: could not retrieve created issue {issue_key}.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
 
@@ -204,9 +440,11 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="create",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=f"Read-back verification mismatch: expected summary '{expected_summary}', got '{readback_summary}'.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
 
@@ -214,13 +452,19 @@ class JiraIssueService:
         return JiraActionResult(
             outcome="success",
             action_type="create",
+            action_id=action_id,
             jira_key=issue_key,
             jira_url=jira_url,
             verified_readback=True,
             applied_at=timestamp,
         )
 
-    async def _execute_update(self, plan: ActionMappingPlan, timestamp: str) -> JiraActionResult:
+    async def _execute_update(
+        self,
+        plan: ActionMappingPlan,
+        timestamp: str,
+        action_id: Optional[str],
+    ) -> JiraActionResult:
         """Execute update action and verify via read-back."""
         tool_call = plan.tool_calls[0]
         issue_key = plan.issue_key
@@ -228,12 +472,15 @@ class JiraIssueService:
         update_res = await self.client.call_tool(tool_call.tool_name, tool_call.arguments)
         if not update_res.success:
             err = update_res.error_message or update_res.output_text or "jira_update_issue failed."
+            safe_code, _ = classify_error(err)
             return JiraActionResult(
                 outcome="failed",
                 action_type="update",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=err,
+                details={"safe_error_code": safe_code},
                 applied_at=timestamp,
             )
 
@@ -243,9 +490,11 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="update",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=f"Read-back verification failed for updated issue {issue_key}.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
 
@@ -256,9 +505,11 @@ class JiraIssueService:
                 return JiraActionResult(
                     outcome="failed",
                     action_type="update",
+                    action_id=action_id,
                     jira_key=issue_key,
                     verified_readback=False,
                     error=f"Read-back summary mismatch on update: expected '{plan.expected_values['summary']}'.",
+                    details={"safe_error_code": ERR_READBACK_FAILED},
                     applied_at=timestamp,
                 )
 
@@ -266,19 +517,20 @@ class JiraIssueService:
         return JiraActionResult(
             outcome="success",
             action_type="update",
+            action_id=action_id,
             jira_key=issue_key,
             jira_url=jira_url,
             verified_readback=True,
             applied_at=timestamp,
         )
 
-    async def _execute_transition(self, plan: ActionMappingPlan, timestamp: str) -> JiraActionResult:
-        """
-        Execute two-step transition:
-        1. jira_get_transitions to find the matching transition ID.
-        2. jira_transition_issue with that ID.
-        3. Read-back verification (jira_get_issue) to confirm target status.
-        """
+    async def _execute_transition(
+        self,
+        plan: ActionMappingPlan,
+        timestamp: str,
+        action_id: Optional[str],
+    ) -> JiraActionResult:
+        """Execute two-step transition and verify via read-back."""
         issue_key = plan.issue_key
         target_status = plan.expected_values["target_status"]
 
@@ -286,12 +538,16 @@ class JiraIssueService:
         trans_tool = plan.tool_calls[0]
         get_trans_res = await self.client.call_tool(trans_tool.tool_name, trans_tool.arguments)
         if not get_trans_res.success:
+            err = get_trans_res.error_message or "Failed to fetch transitions."
+            safe_code, _ = classify_error(err)
             return JiraActionResult(
                 outcome="failed",
                 action_type="transition",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
-                error=f"Failed to fetch transitions for {issue_key}: {get_trans_res.error_message}",
+                error=f"Failed to fetch transitions for {issue_key}: {err}",
+                details={"safe_error_code": safe_code},
                 applied_at=timestamp,
             )
 
@@ -303,12 +559,14 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="transition",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=(
                     f"No transition to '{target_status}' available for {issue_key}. "
                     f"Available transitions: {available}."
                 ),
+                details={"safe_error_code": ERR_ACTION_NOT_APPROVED},
                 applied_at=timestamp,
             )
 
@@ -318,24 +576,30 @@ class JiraIssueService:
             {"issue_key": issue_key, "transition_id": transition_id},
         )
         if not apply_trans_res.success:
+            err = apply_trans_res.error_message or "Transition failed."
+            safe_code, _ = classify_error(err)
             return JiraActionResult(
                 outcome="failed",
                 action_type="transition",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
-                error=f"Failed to transition {issue_key} to {target_status}: {apply_trans_res.error_message}",
+                error=f"Failed to transition {issue_key} to {target_status}: {err}",
+                details={"safe_error_code": safe_code},
                 applied_at=timestamp,
             )
 
-        # Step 3: Read-back verification (PRD Section 9.4: status matches)
+        # Step 3: Read-back verification
         readback_res = await self.client.call_tool("jira_get_issue", {"issue_key": issue_key})
         if not readback_res.success:
             return JiraActionResult(
                 outcome="failed",
                 action_type="transition",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=f"Read-back failed after transitioning {issue_key}.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
 
@@ -348,9 +612,11 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="transition",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=f"Read-back status mismatch: expected '{target_status}', got '{read_status_name}'.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
 
@@ -358,31 +624,36 @@ class JiraIssueService:
         return JiraActionResult(
             outcome="success",
             action_type="transition",
+            action_id=action_id,
             jira_key=issue_key,
             jira_url=jira_url,
             verified_readback=True,
             applied_at=timestamp,
         )
 
-    async def _execute_flag_blocker(self, plan: ActionMappingPlan, timestamp: str) -> JiraActionResult:
-        """
-        Execute blocker flagging per PRD Section 7.1 & 9.4:
-        1. jira_add_comment ('Blocked: <blocker>')
-        2. jira_update_issue (label 'blocked')
-        3. Read-back verification: label 'blocked' present
-        """
+    async def _execute_flag_blocker(
+        self,
+        plan: ActionMappingPlan,
+        timestamp: str,
+        action_id: Optional[str],
+    ) -> JiraActionResult:
+        """Execute blocker flagging and verify via read-back."""
         issue_key = plan.issue_key
 
         # 1. Add comment
         comment_call = plan.tool_calls[0]
         comm_res = await self.client.call_tool(comment_call.tool_name, comment_call.arguments)
         if not comm_res.success:
+            err = comm_res.error_message or "Comment failed."
+            safe_code, _ = classify_error(err)
             return JiraActionResult(
                 outcome="failed",
                 action_type="flag_blocker",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
-                error=f"Failed to add blocker comment to {issue_key}: {comm_res.error_message}",
+                error=f"Failed to add blocker comment to {issue_key}: {err}",
+                details={"safe_error_code": safe_code},
                 applied_at=timestamp,
             )
 
@@ -390,12 +661,16 @@ class JiraIssueService:
         label_call = plan.tool_calls[1]
         label_res = await self.client.call_tool(label_call.tool_name, label_call.arguments)
         if not label_res.success:
+            err = label_res.error_message or "Label update failed."
+            safe_code, _ = classify_error(err)
             return JiraActionResult(
                 outcome="failed",
                 action_type="flag_blocker",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
-                error=f"Failed to set 'blocked' label on {issue_key}: {label_res.error_message}",
+                error=f"Failed to set 'blocked' label on {issue_key}: {err}",
+                details={"safe_error_code": safe_code},
                 applied_at=timestamp,
             )
 
@@ -405,9 +680,11 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="flag_blocker",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=f"Read-back verification failed for blocker on {issue_key}.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
 
@@ -420,9 +697,11 @@ class JiraIssueService:
             return JiraActionResult(
                 outcome="failed",
                 action_type="flag_blocker",
+                action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
                 error=f"Read-back failed: 'blocked' label not found on {issue_key}.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
 
@@ -430,6 +709,7 @@ class JiraIssueService:
         return JiraActionResult(
             outcome="success",
             action_type="flag_blocker",
+            action_id=action_id,
             jira_key=issue_key,
             jira_url=jira_url,
             verified_readback=True,
