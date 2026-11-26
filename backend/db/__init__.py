@@ -13,6 +13,7 @@ from backend.db.connection import (
 )
 from backend.db.models import ActionRecord, MeetingRecord, ResultRecord
 from backend.db.repository import DarnDatabase
+from backend.db.result_store import SqliteActionResultStore
 
 __all__ = [
     "DEFAULT_DB_PATH",
@@ -24,4 +25,5 @@ __all__ = [
     "ActionRecord",
     "ResultRecord",
     "DarnDatabase",
+    "SqliteActionResultStore",
 ]
