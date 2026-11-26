@@ -1,8 +1,5 @@
 from fastapi import FastAPI
 
-from backend.routes.meetings import router as meetings_router
-from backend.routes.actions import router as actions_router
-
 app = FastAPI(
     title="Jira Board Copilot",
     description="Backend API for AI-powered Jira task management",
