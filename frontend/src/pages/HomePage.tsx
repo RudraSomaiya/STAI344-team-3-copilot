@@ -1,0 +1,419 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Plus,
+  ArrowRight,
+  FileText,
+  Brain,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  RotateCw,
+  Loader2,
+  FolderKanban,
+  Check,
+} from 'lucide-react';
+import {
+  mockAnalysisService,
+  type MockViewVariant,
+} from '../services/mockAnalysisService';
+import type { RecentAnalysis } from '../types/analysis';
+
+export const HomePage: React.FC = () => {
+  const [analyses, setAnalyses] = useState<RecentAnalysis[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [viewVariant, setViewVariant] = useState<MockViewVariant>('default');
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    mockAnalysisService
+      .getRecentAnalyses(viewVariant)
+      .then((data) => {
+        if (!ignore) {
+          setAnalyses(data);
+          setError(null);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          setError(err instanceof Error ? err.message : 'Failed to load analyses.');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [viewVariant]);
+
+  const handleVariantChange = (variant: MockViewVariant) => {
+    setLoading(true);
+    setError(null);
+    setViewVariant(variant);
+  };
+
+  const handleRetryFailed = async (id: string) => {
+    setRetryingId(id);
+    try {
+      const updated = await mockAnalysisService.retryAnalysis(id);
+      setAnalyses((prev) => prev.map((item) => (item.id === id ? updated : item)));
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setRetryingId(null);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-[1200px] mx-auto py-8">
+      {/* Top Editorial Header & Primary Action Row */}
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--color-border-subtle)]">
+        <div className="max-w-2xl">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--color-surface-container)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] font-mono-sm text-mono-sm mb-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-connection-dot)]" />
+            <span>v1.0 Core Engine</span>
+            <span className="text-[var(--color-text-disabled)]">/</span>
+            <span className="text-[var(--color-text-primary)] font-medium">Human-in-the-Loop</span>
+          </div>
+          <h1 className="font-headline-lg text-headline-lg text-[var(--color-text-primary)] tracking-tight">
+            From meeting notes to Jira actions.
+          </h1>
+          <p className="font-body-lg text-body-lg text-[var(--color-text-secondary)] mt-2 max-w-xl">
+            Jira Copilot extracts proposed sprint changes and issue updates from meeting notes and
+            transcripts for human review before updating Jira.
+          </p>
+        </div>
+
+        <div className="shrink-0 flex items-center gap-3">
+          <Link
+            to="/analysis/new"
+            className="group inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-semibold font-title-md text-title-md shadow-sm hover:brightness-105 active:scale-[0.99] transition-all cursor-pointer"
+          >
+            <Plus className="w-5 h-5 transition-transform group-hover:rotate-90" aria-hidden="true" />
+            <span>New Analysis</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* Small, Elegant Workflow Strip (3 steps, compact, refined) */}
+      <section className="mt-8 mb-10">
+        <div className="w-full bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] rounded-xl p-2 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2">
+          {/* Step 1 */}
+          <div className="flex-1 flex items-center gap-3.5 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
+            <div className="w-8 h-8 rounded-lg bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-title-md text-body-md text-[var(--color-text-primary)] font-medium">
+                1. Submit notes
+              </div>
+              <div className="font-body-sm text-body-sm text-[var(--color-text-secondary)] truncate">
+                Paste transcripts or upload .txt docs
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden md:flex items-center justify-center px-1 text-[var(--color-text-disabled)]" aria-hidden="true">
+            <ArrowRight className="w-4 h-4" />
+          </div>
+
+          {/* Step 2 */}
+          <div className="flex-1 flex items-center gap-3.5 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
+            <div className="w-8 h-8 rounded-lg bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] flex items-center justify-center shrink-0">
+              <Brain className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-title-md text-body-md text-[var(--color-text-primary)] flex items-center gap-2 font-medium">
+                <span>2. Review proposals</span>
+                <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] border border-[var(--color-border-subtle)] font-semibold">
+                  AI validates
+                </span>
+              </div>
+              <div className="font-body-sm text-body-sm text-[var(--color-text-secondary)] truncate">
+                Deterministic schema sanity checks
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden md:flex items-center justify-center px-1 text-[var(--color-text-disabled)]" aria-hidden="true">
+            <ArrowRight className="w-4 h-4" />
+          </div>
+
+          {/* Step 3 */}
+          <div className="flex-1 flex items-center gap-3.5 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
+            <div className="w-8 h-8 rounded-lg bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] flex items-center justify-center shrink-0">
+              <Check className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-title-md text-body-md text-[var(--color-text-primary)] flex items-center gap-2 font-medium">
+                <span>3. Apply approved</span>
+                <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[var(--color-surface-container)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] font-semibold">
+                  Humans decide
+                </span>
+              </div>
+              <div className="font-body-sm text-body-sm text-[var(--color-text-secondary)] truncate">
+                Push approved actions to Jira
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Recent Analyses Section */}
+      <section>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+          <div className="flex items-baseline gap-2">
+            <h2 className="font-headline-sm text-headline-sm text-[var(--color-text-primary)] tracking-tight">
+              Recent Analyses
+            </h2>
+            {!loading && !error && (
+              <span className="font-label-sm text-label-sm text-[var(--color-text-secondary)]">
+                ({analyses.length} items)
+              </span>
+            )}
+          </div>
+
+          {/* Test harness toolbar to review mock variants */}
+          <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] text-xs font-mono-sm">
+            <span className="px-2 text-[var(--color-text-secondary)]">Mock view:</span>
+            {(['default', 'loading', 'empty', 'error'] as MockViewVariant[]).map((variant) => (
+              <button
+                key={variant}
+                type="button"
+                onClick={() => handleVariantChange(variant)}
+                className={`px-2.5 py-1 rounded capitalize transition-colors ${
+                  viewVariant === variant
+                    ? 'bg-[var(--color-card)] text-[var(--color-text-primary)] font-semibold shadow-xs border border-[var(--color-border-subtle)]'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                }`}
+              >
+                {variant}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Loading State */}
+        {loading && (
+          <div className="p-12 rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] flex flex-col items-center justify-center text-center shadow-sm">
+            <Loader2 className="w-6 h-6 text-[var(--color-brand-plum)] animate-spin mb-3" />
+            <div className="font-title-md text-title-md text-[var(--color-text-primary)]">
+              Loading recent analyses...
+            </div>
+            <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)] mt-1">
+              Simulating mock data retrieval
+            </p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {!loading && error && (
+          <div className="p-8 rounded-xl bg-[var(--color-status-error-bg)] border border-[var(--color-status-error)]/30 text-[var(--color-status-error-text)] shadow-sm">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <div className="font-title-md font-semibold">Failed to load analyses</div>
+                <p className="font-body-sm mt-1">{error}</p>
+                <button
+                  type="button"
+                  onClick={() => handleVariantChange('default')}
+                  className="mt-4 px-3 py-1.5 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-lg text-label-lg hover:bg-[var(--color-hover)] transition-colors inline-flex items-center gap-1.5"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Reset to standard mock data</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!loading && !error && analyses.length === 0 && (
+          <div className="p-12 rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] flex flex-col items-center justify-center text-center shadow-sm">
+            <div className="w-12 h-12 rounded-full bg-[var(--color-surface-container)] flex items-center justify-center text-[var(--color-text-secondary)] mb-4">
+              <FolderKanban className="w-6 h-6" />
+            </div>
+            <h3 className="font-headline-sm text-headline-sm text-[var(--color-text-primary)]">
+              No recent meeting analyses
+            </h3>
+            <p className="font-body-md text-body-md text-[var(--color-text-secondary)] mt-1 max-w-md">
+              Start by pasting meeting notes or uploading a .txt transcript to generate your first Jira action plan.
+            </p>
+            <Link
+              to="/analysis/new"
+              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-semibold font-label-lg text-label-lg shadow-sm hover:brightness-105 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Start New Analysis</span>
+            </Link>
+          </div>
+        )}
+
+        {/* Analyses Cards List */}
+        {!loading && !error && analyses.length > 0 && (
+          <div className="grid grid-cols-1 gap-3">
+            {analyses.map((item) => {
+              const isRetrying = retryingId === item.id;
+
+              return (
+                <article
+                  key={item.id}
+                  className="group rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] p-4 sm:p-5 shadow-xs hover:border-[var(--color-border-strong)] transition-all"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    {/* Left Meta Info */}
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <div className="w-10 h-10 rounded-lg bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] flex items-center justify-center shrink-0 mt-0.5 border border-[var(--color-border-subtle)]">
+                        <FileText className="w-5 h-5" aria-hidden="true" />
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2.5 mb-1">
+                          <span className="font-mono-md text-mono-md px-2 py-0.5 rounded bg-[var(--color-surface-container)] text-[var(--color-text-primary)] font-medium border border-[var(--color-border-subtle)]">
+                            {item.projectKey}
+                          </span>
+                          <h3 className="font-title-md text-title-md text-[var(--color-text-primary)] font-semibold truncate">
+                            {item.title}
+                          </h3>
+
+                          {/* Status Badges */}
+                          {item.status === 'ready' && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] font-semibold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-status-success)]" />
+                              Ready for Review
+                            </span>
+                          )}
+
+                          {item.status === 'processing' && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] border border-[var(--color-border-subtle)] font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-brand-plum)] animate-pulse" />
+                              {item.statusLabel}
+                            </span>
+                          )}
+
+                          {item.status === 'applied' && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] font-medium">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-status-success)]" />
+                              Applied
+                            </span>
+                          )}
+
+                          {item.status === 'failed' && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[var(--color-status-error-bg)] text-[var(--color-status-error-text)] font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-status-error)]" />
+                              Analysis Failed
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Secondary metadata row */}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-body-sm text-body-sm text-[var(--color-text-secondary)]">
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                            {item.date} • {item.time} ({item.transcriptLengthDesc})
+                          </span>
+
+                          {item.warningNote && (
+                            <>
+                              <span className="text-[var(--color-text-disabled)]">•</span>
+                              <span className="text-[var(--color-status-error)] font-medium flex items-center gap-1">
+                                {item.warningNote}
+                              </span>
+                            </>
+                          )}
+
+                          {item.processingNote && (
+                            <>
+                              <span className="text-[var(--color-text-disabled)]">•</span>
+                              <span className="text-[var(--color-brand-plum)] font-medium">
+                                {item.processingNote}
+                              </span>
+                            </>
+                          )}
+
+                          {item.syncedCount !== undefined && item.totalCount !== undefined && (
+                            <>
+                              <span className="text-[var(--color-text-disabled)]">•</span>
+                              <span className="font-mono-sm text-mono-sm text-[var(--color-text-primary)] font-medium">
+                                {item.syncedCount} of {item.totalCount} synced to Jira
+                              </span>
+                            </>
+                          )}
+
+                          {item.failureReason && (
+                            <>
+                              <span className="text-[var(--color-text-disabled)]">•</span>
+                              <span className="text-[var(--color-status-error)] font-medium">
+                                {item.failureReason}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Contextual Action Button */}
+                    <div className="flex items-center justify-end gap-2 shrink-0 pt-2 lg:pt-0">
+                      {item.status === 'ready' && item.reviewRoute && (
+                        <Link
+                          to={item.reviewRoute}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-semibold font-label-lg text-label-lg shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
+                        >
+                          <span>Review Proposals</span>
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        </Link>
+                      )}
+
+                      {item.status === 'processing' && (
+                        <div className="w-48 flex flex-col gap-1.5">
+                          <div className="flex items-center justify-between text-xs font-mono-sm text-[var(--color-text-secondary)]">
+                            <span>Processing AST</span>
+                            <span>{item.processingPercent}%</span>
+                          </div>
+                          <div className="w-full bg-[var(--color-surface-container)] h-1.5 rounded-full overflow-hidden border border-[var(--color-border-subtle)]">
+                            <div
+                              className="bg-[var(--color-brand-plum)] h-full rounded-full transition-all duration-500"
+                              style={{ width: `${item.processingPercent}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {item.status === 'applied' && item.resultsRoute && (
+                        <Link
+                          to={item.resultsRoute}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] hover:bg-[var(--color-hover)] font-label-lg text-label-lg transition-colors cursor-pointer shadow-xs"
+                        >
+                          <span>View Summary</span>
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        </Link>
+                      )}
+
+                      {item.status === 'failed' && (
+                        <button
+                          type="button"
+                          onClick={() => handleRetryFailed(item.id)}
+                          disabled={isRetrying}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-status-error)]/40 text-[var(--color-status-error)] hover:bg-[var(--color-status-error-bg)] font-label-lg text-label-lg transition-colors cursor-pointer shadow-xs disabled:opacity-60"
+                        >
+                          <RotateCw
+                            className={`w-4 h-4 ${isRetrying ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>{isRetrying ? 'Retrying...' : 'Retry Analysis'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
