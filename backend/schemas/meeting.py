@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.schemas.action import ActionResponse
+from backend.schemas.result import ApplyResult
 
 MeetingStatus = Literal["processing", "ready", "applied", "failed"]
 
@@ -44,3 +45,10 @@ class MeetingDetail(BaseModel):
     error: Optional[str] = None
     actions: List[ActionResponse] = []
     problems: List[Problem] = []
+    results: List[ApplyResult] = []
+
+
+class ApplyResponse(BaseModel):
+    meeting_id: int
+    status: MeetingStatus
+    results: List[ApplyResult]

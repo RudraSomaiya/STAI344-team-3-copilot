@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 
 from backend import store
-from backend.rules import check_action
+from backend.rules import check_action, get_roster, resolve_roster_name
 from backend.schemas.action import Action, ActionEdit, ActionOutcome
 
 router = APIRouter(tags=["actions"])
@@ -33,10 +33,13 @@ def edit_action(action_id: int, changes: ActionEdit):
     except ValidationError as e:
         raise HTTPException(status_code=422, detail=[err["msg"] for err in e.errors()])
 
-    transcript = store.meetings_db[action["meeting_id"]]["transcript"]
-    reason = check_action(new_action, transcript)
+    tickets = store.meetings_db[action["meeting_id"]]["tickets"]
+    roster = get_roster()
+    reason = check_action(new_action, tickets, roster)
     if reason:
         raise HTTPException(status_code=422, detail=reason)
+    if new_action.assignee:
+        new_action.assignee = resolve_roster_name(new_action.assignee, roster)
 
     action.update(new_action.model_dump())
 
