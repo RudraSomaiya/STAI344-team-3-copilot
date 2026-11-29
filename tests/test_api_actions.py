@@ -109,3 +109,9 @@ def test_unknown_action_returns_404_everywhere():
     assert client.post("/api/v1/actions/99/approve").status_code == 404
     assert client.post("/api/v1/actions/99/reject").status_code == 404
     assert client.patch("/api/v1/actions/99", json={"assignee": "Arya"}).status_code == 404
+
+
+def test_first_name_is_stored_as_the_full_roster_name():
+    r = client.patch("/api/v1/actions/2", json={"assignee": "nishi"})
+    assert r.status_code == 200
+    assert r.json()["action"]["assignee"] == "Nishi Kasat"

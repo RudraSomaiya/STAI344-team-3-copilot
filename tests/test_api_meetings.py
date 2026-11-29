@@ -41,7 +41,26 @@ def test_submit_meeting_returns_202_and_id():
     r = client.post("/api/v1/meetings", json=MEETING)
     assert r.status_code == 202
     assert r.json()["meeting_id"] == 1
-    assert r.json()["status"] == "ready"
+    assert r.json()["status"] == "processing"  # the work continues in the background
+    assert client.get("/api/v1/meetings/1").json()["status"] == "ready"
+
+
+def test_ai_failure_marks_meeting_failed_and_stores_no_actions(monkeypatch):
+    def broken(**kwargs):
+        raise RuntimeError("all models failed")
+    monkeypatch.setattr("backend.services.meeting_processor.analyze", broken)
+    client.post("/api/v1/meetings", json=MEETING)
+    body = client.get("/api/v1/meetings/1").json()
+    assert body["status"] == "failed"
+    assert body["error"] == "AI processing failed"
+    assert body["actions"] == []
+
+
+def test_notes_with_nothing_actionable_give_an_empty_list():
+    client.post("/api/v1/meetings", json={**MEETING, "transcript": "..."})
+    body = client.get("/api/v1/meetings/1").json()
+    assert body["status"] == "ready"
+    assert body["actions"] == []
 
 
 def test_meeting_detail_has_actions_and_problems():
@@ -63,6 +82,7 @@ def test_history_lists_meetings():
     assert r.status_code == 200
     assert r.json()[0]["title"] == "Standup"
     assert r.json()[0]["status"] == "ready"
+    assert "transcript" not in r.json()[0]
 
 
 def test_project_not_allowed_returns_400_in_standard_format():
