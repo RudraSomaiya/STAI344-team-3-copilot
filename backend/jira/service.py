@@ -151,6 +151,34 @@ class JiraIssueService:
             created_at=res.applied_at,
         )
 
+    async def get_open_tickets(
+        self,
+        project_key: Optional[str] = None,
+        max_results: int = 50,
+        raise_on_error: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Fetch open/active tickets for a project in canonical PRD §7.2 format (PM-123).
+
+        Args:
+            project_key: Jira project key (defaults to config.projects_filter or 'TEST').
+            max_results: Max tickets to retrieve.
+            raise_on_error: Whether to raise SnapshotError on failure.
+
+        Returns:
+            List of dicts: [{'key': ..., 'status': ..., 'summary': ..., 'assignee': ...}]
+        """
+        from backend.jira.snapshot import get_open_tickets as fetch_snapshot
+
+        target_project = project_key or self.config.projects_filter or "TEST"
+        return await fetch_snapshot(
+            project_key=target_project,
+            client=self.client,
+            config=self.config,
+            audit_logger=self.audit_logger,
+            max_results=max_results,
+            raise_on_error=raise_on_error,
+        )
+
     async def apply_actions(
         self,
         actions: List[Any],
