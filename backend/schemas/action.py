@@ -51,8 +51,8 @@ class ActionEdit(BaseModel):
 
 
 class ActionResponse(BaseModel):
-    id: int
-    meeting_id: int
+    id: str
+    meeting_id: str
     state: ActionState
     evidence: str
     type: ActionType
