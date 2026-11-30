@@ -16,6 +16,21 @@ uvicorn backend.main:app --reload
 
 Swagger UI: http://127.0.0.1:8000/docs. Copy `.env.example` to `.env` for keys. `.env` is git-ignored.
 
+## Going live (one real run)
+
+You need a Groq API key (https://console.groq.com/keys) and a Jira API token
+(https://id.atlassian.com/manage-profile/security/api-tokens) for an account that can use the TEST project.
+
+```bash
+python -m backend.setup_env     # asks for the key, the Jira address, your email and the token; writes .env
+pip install uv                  # the Jira connector starts with uvx
+python -m backend.demo_run      # notes -> AI -> approve -> Jira, asks before writing
+```
+
+`demo_run` prints each proposed action with the sentence it came from, then the Jira ticket links it
+created. Use `--notes my.txt` for your own notes. Without a Groq key only the laptop model can answer:
+download it once with `ollama pull qwen2.5:7b`.
+
 ## Settings
 
 Set them in `.env` or in the shell (PowerShell: `$env:AI_MODE="real"`). With nothing set, the API
@@ -79,6 +94,7 @@ python -m pytest tests -q          # offline: no model, no Jira, a temporary dat
 python -m backend.verify_ai        # Rudra's validation code works with the backend
 python -m backend.verify_ai --live # also asks the real model chain
 python -m backend.verify_ai --jira # also reads open tickets from Jira
+python -m backend.demo_run         # one real run, see "Going live"
 ```
 
 ## Known limits

@@ -2,7 +2,8 @@
 real data/darn.db is never touched."""
 import pytest
 
-from backend import store
+from backend import rules, store
+from backend.jira.config import JiraConfig
 
 MEETING = {
     "title": "Standup",
@@ -19,6 +20,8 @@ def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setenv("DARN_DB_PATH", str(tmp_path / "copilot.db"))
     monkeypatch.delenv("AI_MODE", raising=False)
     monkeypatch.delenv("JIRA_MODE", raising=False)
+    # Never read the developer's real .env: roster and allowlist are the built-in defaults.
+    monkeypatch.setattr(rules, "get_config", lambda: JiraConfig())
     store._snapshots.clear()
 
 

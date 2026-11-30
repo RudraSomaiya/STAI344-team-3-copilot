@@ -46,10 +46,18 @@ def _chain() -> List[str]:
     return models or list(DEFAULT_CHAIN)
 
 
-def _why(exc: Exception) -> str:
+def _why(spec: str, exc: Exception) -> str:
     # Never include provider response text: it can echo parts of the notes.
     status = getattr(exc, "status", None)
-    return f"HTTP {status}" if status else str(exc)[:120]
+    if not status:
+        return str(exc)[:120]
+    provider, _, name = spec.partition(":")
+    if provider in ("groq", "gemini", "openrouter"):
+        not_found = "model name not found for this provider"
+    else:  # a laptop model served by Ollama, with or without the "ollama:" prefix
+        not_found = f"model not downloaded, run: ollama pull {name if provider == 'ollama' else spec}"
+    hint = {401: "check the API key", 403: "check the API key", 404: not_found}.get(status)
+    return f"HTTP {status}" + (f" ({hint})" if hint else "")
 
 
 def _extract_with_fallback(core, llm, transcript, tickets, roster, meeting_date):
@@ -61,7 +69,7 @@ def _extract_with_fallback(core, llm, transcript, tickets, roster, meeting_date)
                 prompt_version=os.getenv("AI_PROMPT_VERSION", "v1"),
                 today=meeting_date, structured=STRUCTURED_MODE.get(spec, "schema"))
         except llm.LLMError as exc:  # HTTP 429/5xx after retries, no answer in time, no key, no connection
-            attempts.append(f"{spec}: {_why(exc)}")
+            attempts.append(f"{spec}: {_why(spec, exc)}")
             continue
         if out["error"] or out["plan"] is None:  # the reply could not be parsed
             attempts.append(f"{spec}: {out['error'] or 'no plan returned'}")

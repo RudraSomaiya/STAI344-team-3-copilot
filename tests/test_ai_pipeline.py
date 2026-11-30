@@ -143,3 +143,16 @@ def test_empty_plan_is_not_a_failure(models):
     body = submit()
     assert body["status"] == "ready"
     assert body["actions"] == [] and body["problems"] == []
+
+
+def test_a_missing_laptop_model_says_how_to_download_it(models):
+    models({MAIN: LLMError("x", status=401), BACKUP: LLMError("x", status=404),
+            LAPTOP: LLMError("ollama HTTP 404", status=404)})
+    body = submit()
+    assert body["status"] == "failed"
+    with pytest.raises(ai_pipeline.AllModelsFailed) as info:
+        ai_pipeline.analyze(TRANSCRIPT, "2026-11-20", [], ["Arya"])
+    reasons = str(info.value)
+    assert "ollama pull qwen2.5:7b" in reasons
+    assert "check the API key" in reasons
+    assert "model name not found" in reasons

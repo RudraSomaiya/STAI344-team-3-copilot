@@ -1,3 +1,4 @@
+from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from backend.errors import register_error_handling
@@ -11,6 +12,8 @@ app = FastAPI(
     description="Backend API for AI-powered Jira task management",
     version="1.0.0",
 )
+
+load_dotenv()  # .env in the repo root (git-ignored): AI_MODE, JIRA_MODE and the keys
 
 register_error_handling(app)
 
