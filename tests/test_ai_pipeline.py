@@ -1,15 +1,15 @@
 """AI pipeline tests. They use the REAL core/actions.py (extraction prompt, validate_plan)
 and replace only the network call core.actions.chat, so no model or key is needed."""
 import json
-from itertools import count
 
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import ai_pipeline, store
+from backend import ai_pipeline
 from backend.main import app
 from core import actions as core_actions
 from core.llm import ChatResult, LLMError
+from tests.api_helpers import detail, fresh_db  # noqa: F401
 
 client = TestClient(app)
 
@@ -31,13 +31,8 @@ def reply(*actions):
 
 
 @pytest.fixture
-def models(monkeypatch):
+def models(monkeypatch, fresh_db):
     """models({spec: ChatResult or Exception}) scripts the replies; returns the list of calls."""
-    store.meetings_db.clear()
-    store.actions_db.clear()
-    store.results_db.clear()
-    store.meeting_ids = count(1)
-    store.action_ids = count(1)
     monkeypatch.setenv("AI_MODE", "real")
     monkeypatch.delenv("AI_MODELS", raising=False)
     calls = []
@@ -55,11 +50,11 @@ def models(monkeypatch):
 
 
 def submit():
-    client.post("/api/v1/meetings", json=MEETING)
-    return client.get("/api/v1/meetings/1").json()
+    response = client.post("/api/v1/meetings", json=MEETING)
+    return detail(client, response.json()["meeting_id"])
 
 
-def test_default_mode_is_mock(monkeypatch):
+def test_default_mode_is_mock(monkeypatch, fresh_db):
     monkeypatch.delenv("AI_MODE", raising=False)
     result = ai_pipeline.analyze(TRANSCRIPT, "2026-11-20", [], ["Arya"])
     assert result["model"] == "mock"

@@ -1,50 +1,45 @@
-"""POST /meetings/{id}/apply, run against Dakshya's real JiraIssueService with his
-offline mock of the Jira MCP server (tests/conftest.py)."""
-from itertools import count
-
+"""POST /meetings/{id}/apply, run against Dakshya's real JiraIssueService with his offline
+mock of the Jira MCP server (tests/conftest.py) and his SQLite result store."""
 import pytest
 from fastapi.testclient import TestClient
 
 from backend import store
+from backend.db.result_store import SqliteActionResultStore
 from backend.jira.config import JiraConfig
+from backend.jira.service import JiraIssueService
 from backend.main import app
 from backend.services import jira_gateway
 from backend.services.jira_gateway import get_jira_service
+from tests.api_helpers import actions_by_type, detail, fresh_db, submit  # noqa: F401
 
 client = TestClient(app)
 
-MEETING = {
-    "title": "Standup",
-    "meeting_date": "2026-11-20",
-    "project_key": "TEST",
-    "transcript": "I started the API endpoint design this morning. Nishi will build the review screen.",
-}
-# After submitting MEETING: action 1 moves TEST-1 to In Progress, action 2 creates a ticket.
 
-
-def reset_store():
-    store.meetings_db.clear()
-    store.actions_db.clear()
-    store.results_db.clear()
-    store.meeting_ids = count(1)
-    store.action_ids = count(1)
+def new_service(jira_config, jira_client):
+    return JiraIssueService(jira_config, jira_client, result_store=SqliteActionResultStore())
 
 
 @pytest.fixture
-def jira(jira_service, mock_transport):
-    reset_store()
+def jira(fresh_db, jira_config, jira_client, mock_transport):
     mock_transport.issues["TEST-1"] = {
         "key": "TEST-1", "summary": "Design the Copilot API endpoints", "status": {"name": "To Do"},
         "issuetype": {"name": "Task"}, "labels": [], "comments": [], "assignee": None, "description": None}
-    app.dependency_overrides[get_jira_service] = lambda: jira_service
-    client.post("/api/v1/meetings", json=MEETING)
+    service = new_service(jira_config, jira_client)
+    app.dependency_overrides[get_jira_service] = lambda: service
+    mock_transport.meeting_id = submit(client)
+    mock_transport.actions = actions_by_type(client, mock_transport.meeting_id)
+    mock_transport.new_service = lambda: new_service(jira_config, jira_client)
     yield mock_transport
     app.dependency_overrides.clear()
 
 
-def approve(*ids):
-    for action_id in ids:
-        assert client.post(f"/api/v1/actions/{action_id}/approve").status_code == 200
+def approve(*actions):
+    for action in actions:
+        assert client.post(f"/api/v1/actions/{action['id']}/approve").status_code == 200
+
+
+def apply(jira):
+    return client.post(f"/api/v1/meetings/{jira.meeting_id}/apply")
 
 
 def writes(transport):
@@ -53,89 +48,105 @@ def writes(transport):
 
 
 def test_approved_actions_are_written_to_jira_and_confirmed(jira):
-    approve(1, 2)
-    r = client.post("/api/v1/meetings/1/apply")
+    approve(jira.actions["transition"], jira.actions["create"])
+    r = apply(jira)
     assert r.status_code == 200
-    results = {x["action_id"]: x for x in r.json()["results"]}
-    assert results[1]["outcome"] == "success" and results[1]["jira_key"] == "TEST-1"
-    assert results[2]["outcome"] == "success" and results[2]["jira_key"].startswith("TEST-")
-    assert results[2]["jira_url"].endswith(results[2]["jira_key"])
+    body = r.json()
+    assert (body["total_approved"], body["applied_count"], body["failed_count"]) == (2, 2, 0)
+    assert body["project_key"] == "TEST"
+    results = {x["action_type"]: x for x in body["results"]}
+    assert results["transition"]["outcome"] == "success" and results["transition"]["jira_key"] == "TEST-1"
+    assert results["transition"]["verified_readback"] is True
+    assert results["create"]["jira_key"].startswith("TEST-")
+    assert results["create"]["jira_url"].endswith(results["create"]["jira_key"])
     assert jira.issues["TEST-1"]["status"] == {"name": "In Progress"}
-    assert results[2]["jira_key"] in jira.issues
+    assert results["create"]["jira_key"] in jira.issues
 
-    body = client.get("/api/v1/meetings/1").json()
-    assert body["status"] == "applied"
-    assert [a["state"] for a in body["actions"]] == ["applied", "applied"]
-    assert len(body["results"]) == 2
+    meeting = detail(client, jira.meeting_id)
+    assert meeting["status"] == "applied"
+    assert sorted(a["state"] for a in meeting["actions"]) == ["applied", "applied"]
+    assert len(meeting["results"]) == 2
 
 
 def test_only_approved_actions_are_sent(jira):
-    approve(1)
-    r = client.post("/api/v1/meetings/1/apply")
-    assert [x["action_id"] for x in r.json()["results"]] == [1]
+    approve(jira.actions["transition"])
+    body = apply(jira).json()
+    assert [x["action_type"] for x in body["results"]] == ["transition"]
     assert "jira_create_issue" not in [n for n, _ in jira.call_history]
-    body = client.get("/api/v1/meetings/1").json()
-    assert body["actions"][1]["state"] == "pending"
-    assert body["status"] == "ready"  # an action still waits for review
+    meeting = detail(client, jira.meeting_id)
+    assert {a["type"]: a["state"] for a in meeting["actions"]} == {"transition": "applied", "create": "pending"}
+    assert meeting["status"] == "ready"  # an action still waits for review
 
 
 def test_applying_twice_runs_nothing_again(jira):
-    approve(1, 2)
-    first = client.post("/api/v1/meetings/1/apply").json()
+    approve(jira.actions["transition"], jira.actions["create"])
+    first = apply(jira).json()
     sent = len(jira.call_history)
-    second = client.post("/api/v1/meetings/1/apply")
+    second = apply(jira)
     assert second.status_code == 200
     assert second.json()["results"] == first["results"]
     assert len(jira.call_history) == sent
 
 
-def test_nothing_approved_returns_409(jira):
-    r = client.post("/api/v1/meetings/1/apply")
-    assert r.status_code == 409
+def test_an_action_written_before_a_crash_is_never_written_twice(jira):
+    """Jira was written, then the server died before the action was marked applied."""
+    approve(jira.actions["create"])
+    apply(jira)
+    sent = len(jira.call_history)
+    store.get_db().update_action_state(jira.actions["create"]["id"], "approved")  # state lost in the crash
+    app.dependency_overrides[get_jira_service] = lambda: jira.new_service()       # a restarted server
+    r = apply(jira)
+    assert r.status_code == 200 and r.json()["applied_count"] == 1
+    assert len(jira.call_history) == sent  # the stored result was returned, Jira was not called
+    assert store.get_db().get_action(jira.actions["create"]["id"]).state == "applied"
+
+
+def test_nothing_approved_returns_400(jira):
+    r = apply(jira)
+    assert r.status_code == 400
     assert r.json()["error"]["code"] == "ACTION_NOT_APPROVED"
     assert writes(jira) == []
 
 
 def test_one_failed_action_does_not_stop_the_others(jira):
     jira.fail_create = True
-    approve(1, 2)
-    r = client.post("/api/v1/meetings/1/apply")
-    results = {x["action_id"]: x for x in r.json()["results"]}
-    assert results[1]["outcome"] == "success"
-    assert results[2]["outcome"] == "failed"
-    assert results[2]["error_code"]
-    states = [a["state"] for a in client.get("/api/v1/meetings/1").json()["actions"]]
-    assert states == ["applied", "failed"]
+    approve(jira.actions["transition"], jira.actions["create"])
+    body = apply(jira).json()
+    assert (body["applied_count"], body["failed_count"]) == (1, 1)
+    results = {x["action_type"]: x for x in body["results"]}
+    assert results["transition"]["outcome"] == "success"
+    assert results["create"]["outcome"] == "failed"
+    assert results["create"]["safe_error_code"] and results["create"]["error"]
+    states = {a["type"]: a["state"] for a in detail(client, jira.meeting_id)["actions"]}
+    assert states == {"transition": "applied", "create": "failed"}
 
 
 def test_an_applied_action_can_no_longer_be_edited(jira):
-    approve(1)
-    client.post("/api/v1/meetings/1/apply")
-    assert client.patch("/api/v1/actions/1", json={"target_status": "Done"}).status_code == 409
+    approve(jira.actions["transition"])
+    apply(jira)
+    r = client.patch(f"/api/v1/actions/{jira.actions['transition']['id']}", json={"target_status": "Done"})
+    assert r.status_code == 409
 
 
 def test_unknown_meeting_returns_404(jira):
-    assert client.post("/api/v1/meetings/99/apply").status_code == 404
+    assert client.post("/api/v1/meetings/meet_nope/apply").status_code == 404
 
 
 def test_failed_meeting_cannot_be_applied(jira):
-    store.meetings_db[1]["status"] = "failed"
-    assert client.post("/api/v1/meetings/1/apply").status_code == 409
+    store.get_db().update_meeting_status(jira.meeting_id, "failed", error="AI processing failed")
+    assert apply(jira).status_code == 409
 
 
-def test_without_jira_mode_apply_explains_what_is_missing(monkeypatch):
-    reset_store()
-    monkeypatch.delenv("JIRA_MODE", raising=False)
-    r = client.post("/api/v1/meetings/1/apply")
+def test_without_jira_mode_apply_explains_what_is_missing(fresh_db):
+    r = client.post("/api/v1/meetings/meet_any/apply")
     assert r.status_code == 503
     assert r.json()["error"]["code"] == "JIRA_NOT_CONFIGURED"
 
 
-def test_missing_jira_settings_are_named_but_never_their_values(monkeypatch):
-    reset_store()
+def test_missing_jira_settings_are_named_but_never_their_values(fresh_db, monkeypatch):
     monkeypatch.setenv("JIRA_MODE", "real")
     monkeypatch.setattr(JiraConfig, "from_env", classmethod(lambda cls, env_path=None: JiraConfig()))
     jira_gateway._build_service.cache_clear()
-    r = client.post("/api/v1/meetings/1/apply")
+    r = client.post("/api/v1/meetings/meet_any/apply")
     assert r.status_code == 503
     assert "JIRA_API_TOKEN" in r.json()["error"]["message"]

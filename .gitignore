@@ -6,3 +6,5 @@ __pycache__/
 
 # Example images bundled with the Xiaohei skill (about 8 MB), kept local only
 .claude/skills/ian-xiaohei-illustrations/assets/
+
+data/

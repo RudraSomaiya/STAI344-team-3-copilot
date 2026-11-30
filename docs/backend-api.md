@@ -27,6 +27,7 @@ runs fully offline with a mock AI and two fake tickets.
 | `AI_MODELS` | Model chain, first is tried first | `groq:qwen/qwen3.8-27b`, `groq:openai/gpt-oss-120b`, `ollama:qwen2.5:7b` |
 | `AI_PROMPT_VERSION` | Prompt file `prompts/transcript_to_actions_<version>.yaml` | `v1` |
 | `JIRA_MODE` | `real` reads open tickets from Jira and enables the apply endpoint | off |
+| `DARN_DB_PATH` | SQLite file | `data/darn.db` (git-ignored) |
 | `GROQ_API_KEY` | Needed for the two Groq models | |
 | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | Jira connection (see `.env.example`) | |
 | `JIRA_ALLOWLISTED_PROJECTS` | Projects the API may use and write to | `TEST` |
@@ -35,23 +36,25 @@ The roster and the project allowlist come from `backend/jira/config.py`.
 
 ## How a meeting is processed
 
-1. `POST /api/v1/meetings` stores the notes and answers 202 at once.
+1. `POST /api/v1/meetings` stores the notes in SQLite and answers 202 at once.
 2. In the background: open tickets are read, then the model chain runs. If a model is rate limited,
    fails, times out, has no key or returns unparseable output, the next one is tried. The meeting
    records which model produced the plan.
 3. Rudra's `validate_plan` checks every action. The backend checks again (ticket exists, assignee on
-   the roster, status really changes, no duplicate). Rejected actions are listed under `problems`
-   with the reason.
+   the roster, status really changes, no duplicate). Rejected actions are stored with their reason
+   and listed under `problems`.
 4. If every model fails, the meeting is `failed` and nothing reaches Jira.
 
 ## Endpoints
+
+Ids are text: `meet_...` for meetings and `act_...` for actions.
 
 | Method and route | What it does |
 |---|---|
 | `GET /health` | The API is running |
 | `GET /api/v1/projects` | Projects the user may choose |
 | `POST /api/v1/meetings` | Submit title, meeting_date, project_key, transcript (up to 15,000 characters). Returns 202 and a meeting_id |
-| `GET /api/v1/meetings` | History of meetings |
+| `GET /api/v1/meetings` | History of meetings, newest first |
 | `GET /api/v1/meetings/{id}` | Status (`processing`, `ready`, `applied`, `failed`), model used, actions, problems and results |
 | `PATCH /api/v1/actions/{id}` | Edit an action before approval. Editing an approved action clears the approval |
 | `POST /api/v1/actions/{id}/approve` | Approve a pending action |
@@ -64,14 +67,15 @@ The roster and the project allowlist come from `backend/jira/config.py`.
 {"error": {"code": "NOT_FOUND", "message": "Meeting not found", "details": [], "request_id": "..."}}
 ```
 
-Codes: `BAD_REQUEST` 400, `NOT_FOUND` 404, `INVALID_STATE` 409, `ACTION_NOT_APPROVED` 409,
-`VALIDATION_ERROR` 422, `JIRA_NOT_CONFIGURED` 503, `INTERNAL_ERROR` 500. The same id is sent in the
-`X-Request-ID` header. Logs hold routes, timings and outcomes, never the notes or credentials.
+Codes: `BAD_REQUEST` 400, `ACTION_NOT_APPROVED` 400, `NOT_FOUND` 404, `INVALID_STATE` 409,
+`VALIDATION_ERROR` 422, `JIRA_NOT_CONFIGURED` 503, `DEPENDENCY_ERROR` 503, `INTERNAL_ERROR` 500.
+The same id is sent in the `X-Request-ID` header. Logs hold routes, timings and outcomes, never the
+notes or credentials.
 
 ## Tests and checks
 
 ```bash
-python -m pytest tests -q          # offline: no model, no Jira
+python -m pytest tests -q          # offline: no model, no Jira, a temporary database per test
 python -m backend.verify_ai        # Rudra's validation code works with the backend
 python -m backend.verify_ai --live # also asks the real model chain
 python -m backend.verify_ai --jira # also reads open tickets from Jira
@@ -79,7 +83,8 @@ python -m backend.verify_ai --jira # also reads open tickets from Jira
 
 ## Known limits
 
-- Meetings, actions and results are kept in memory and are lost when the server restarts.
-  The SQLite layer replaces `backend/store.py`.
+- The list of open tickets a meeting was analysed against is kept in memory. After a restart it is
+  read from Jira again the first time an action of that meeting is edited.
 - `backend/jira/client.py` cuts tool output at 4000 characters, so a project with many open tickets
-  can fail to load. The meeting is then marked failed.
+  can fail to load, or load as empty.
+- An action rejected by the checks cannot be edited and approved afterwards.
