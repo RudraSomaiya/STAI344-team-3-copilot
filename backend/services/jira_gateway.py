@@ -1,13 +1,15 @@
 """Builds the one JiraIssueService the apply endpoint uses.
 
 Writes happen only when JIRA_MODE=real and the Jira settings in .env are complete.
-The service is created once, so its at-most-once memory survives between requests.
+Results are kept in SQLite (Dakshya's SqliteActionResultStore), so an action applied
+before a restart is never written to Jira again.
 """
 import os
 from functools import lru_cache
 
 from fastapi import HTTPException
 
+from backend.db.result_store import SqliteActionResultStore
 from backend.jira.client import JiraMcpClient
 from backend.jira.config import ConfigurationError, JiraConfig
 from backend.jira.service import JiraIssueService
@@ -17,7 +19,7 @@ from backend.jira.service import JiraIssueService
 def _build_service() -> JiraIssueService:
     config = JiraConfig.from_env()
     config.validate_credentials()
-    return JiraIssueService(config, JiraMcpClient(config))
+    return JiraIssueService(config, JiraMcpClient(config), result_store=SqliteActionResultStore())
 
 
 def get_jira_service() -> JiraIssueService:

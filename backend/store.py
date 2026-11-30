@@ -1,10 +1,97 @@
-from itertools import count
+"""Meetings, actions and results live in Dakshya's SQLite layer (backend/db, PRD section 9.5).
+This module adds the few things the API needs on top of it."""
+import json
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional
 
-# Temporary in-memory storage. Resets when the server restarts.
-# Dakshya's SQLite layer (D1) replaces this later; the routes only touch these dictionaries.
-meetings_db = {}
-actions_db = {}
-results_db = {}  # action id -> result of applying it to Jira
+from backend.db.connection import get_db_connection
+from backend.db.models import ActionRecord, MeetingRecord, ResultRecord
+from backend.db.repository import DarnDatabase
+from backend.rules import tickets_by_key
+from backend.tickets import get_open_tickets
 
-meeting_ids = count(1)
-action_ids = count(1)
+ACTION_FIELDS = ("evidence", "type", "issue_key", "summary", "description",
+                 "assignee", "target_status", "blocker")
+VALID_TYPES = {"create", "update", "transition", "flag_blocker"}
+VALID_STATUSES = {"To Do", "In Progress", "In Review", "Done"}
+
+# The open tickets a meeting was analysed against, so edits are checked against the same list.
+# Kept in memory. After a restart they are read from Jira again, the first time they are needed.
+_snapshots: Dict[str, Dict[str, dict]] = {}
+
+
+def get_db() -> DarnDatabase:
+    return DarnDatabase()
+
+
+def save_snapshot(meeting_id: str, tickets: Dict[str, dict]) -> None:
+    _snapshots[meeting_id] = tickets
+
+
+def get_snapshot(meeting: MeetingRecord) -> Dict[str, dict]:
+    if meeting.id not in _snapshots:
+        _snapshots[meeting.id] = tickets_by_key(get_open_tickets(meeting.project_key))
+    return _snapshots[meeting.id]
+
+
+def _text(value: Any) -> Optional[str]:
+    return None if value is None else str(value)
+
+
+def save_problem(db: DarnDatabase, meeting_id: str, raw: dict, reason: str) -> None:
+    """An action the checks rejected is stored as a rejected action with its reason (PRD 9.5)."""
+    if raw.get("type") not in VALID_TYPES:
+        return
+    status = raw.get("target_status")
+    db.create_action(
+        meeting_id, evidence=str(raw.get("evidence") or ""), type=raw["type"],
+        issue_key=_text(raw.get("issue_key")), summary=_text(raw.get("summary")),
+        description=_text(raw.get("description")), assignee=_text(raw.get("assignee")),
+        target_status=status if status in VALID_STATUSES else None,
+        blocker=_text(raw.get("blocker")), state="rejected", problem_reason=reason[:500])
+
+
+def set_issue_key(db: DarnDatabase, action_id: str, issue_key: str) -> None:
+    """The repository cannot change the ticket key of an action, so this does it."""
+    with get_db_connection(db.db_path) as conn:
+        conn.execute("UPDATE actions SET issue_key = ?, updated_at = ? WHERE id = ?",
+                     (issue_key.strip().upper(), datetime.now(timezone.utc).isoformat(), action_id))
+
+
+def action_view(record: ActionRecord) -> dict:
+    return {"id": record.id, "meeting_id": record.meeting_id, "state": record.state,
+            **{name: getattr(record, name) for name in ACTION_FIELDS}}
+
+
+def result_view(record: ResultRecord, action_type: str) -> dict:
+    try:
+        details = json.loads(record.details) if record.details else {}
+    except ValueError:
+        details = {}
+    failed = record.outcome != "success"
+    return {
+        "action_id": record.action_id,
+        "action_type": details.get("action_type") or action_type,
+        "outcome": record.outcome,
+        "jira_key": record.jira_key,
+        "jira_url": record.jira_url,
+        "verified_readback": bool(details.get("verified_readback", not failed)),
+        "error": (str(details.get("error") or "")[:300] or None) if failed else None,
+        "safe_error_code": record.safe_error_code if failed else None,
+        "applied_at": record.applied_at,
+    }
+
+
+def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
+    records = db.list_actions_for_meeting(meeting.id)
+    types = {a.id: a.type for a in records}
+    return {
+        "id": meeting.id, "title": meeting.title, "meeting_date": meeting.meeting_date,
+        "project_key": meeting.project_key, "status": meeting.status,
+        "model": meeting.model, "error": meeting.error,
+        "actions": [action_view(a) for a in records if not a.problem_reason],
+        "problems": [{"action": {n: getattr(a, n) for n in ACTION_FIELDS}, "reason": a.problem_reason}
+                     for a in records if a.problem_reason],
+        "results": [result_view(r, types.get(r.action_id, "unknown"))
+                    for r in db.list_results_for_meeting(meeting.id)],
+    }
