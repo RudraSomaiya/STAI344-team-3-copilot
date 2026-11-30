@@ -50,6 +50,12 @@ from backend.jira.service import (
     JiraCreateResult,
     JiraIssueService,
 )
+from backend.jira.snapshot import (
+    SnapshotError,
+    get_open_tickets,
+    normalize_assignee,
+    normalize_issue,
+)
 
 __all__ = [
     "DEFAULT_ALLOWLISTED_PROJECTS",
@@ -86,4 +92,8 @@ __all__ = [
     "JiraActionResult",
     "JiraCreateResult",
     "JiraIssueService",
+    "SnapshotError",
+    "get_open_tickets",
+    "normalize_assignee",
+    "normalize_issue",
 ]

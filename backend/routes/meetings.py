@@ -1,0 +1,41 @@
+from typing import List
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException
+
+from backend import store
+from backend.rules import get_allowed_projects
+from backend.schemas.meeting import (MeetingAccepted, MeetingCreate, MeetingDetail,
+                                     MeetingHistoryItem)
+from backend.services.meeting_processor import process_meeting
+
+router = APIRouter(tags=["meetings"])
+
+
+@router.post("/meetings", status_code=202, response_model=MeetingAccepted)
+def submit_meeting(meeting: MeetingCreate, background_tasks: BackgroundTasks):
+    project = meeting.project_key.upper()
+    if project not in get_allowed_projects():
+        raise HTTPException(status_code=400, detail=f"Project {meeting.project_key} is not allowed")
+
+    record = store.get_db().create_meeting(
+        title=meeting.title, meeting_date=meeting.meeting_date.isoformat(),
+        project_key=project, transcript=meeting.transcript, status="processing")
+
+    # The AI can take seconds, so answer now and process in the background.
+    background_tasks.add_task(process_meeting, record.id)
+    return {"meeting_id": record.id, "status": "processing",
+            "message": "Meeting submitted. Check its status with GET /meetings/{id}."}
+
+
+@router.get("/meetings", response_model=List[MeetingHistoryItem])
+def list_meetings():
+    return [m.to_dict() for m in store.get_db().list_meetings()]
+
+
+@router.get("/meetings/{meeting_id}", response_model=MeetingDetail)
+def get_meeting(meeting_id: str):
+    db = store.get_db()
+    meeting = db.get_meeting(meeting_id)
+    if meeting is None:
+        raise HTTPException(status_code=404, detail="Meeting not found")
+    return store.meeting_detail(db, meeting)
