@@ -1,20 +1,277 @@
 @import "tailwindcss";
 
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  color: #18181b;
-  background: #fafafa;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+  /* Surface colors */
+  --color-canvas: #fff7fc;
+  --color-sidebar: #fff7fc;
+  --color-header: rgba(255, 247, 252, 0.9);
+  --color-card: #ffffff;
+  --color-surface-subtle: #fcf6fb;
+  --color-surface-container: #f3e4f2;
+  --color-surface-container-high: #f5e2fa;
+  --color-surface-dim: #e7d4ec;
+  --color-hover: #f5e8f4;
+
+  /* Text colors */
+  --color-text-primary: #201325;
+  --color-text-secondary: #5f5367;
+  --color-text-muted: #786c80;
+  --color-text-disabled: #a99bb2;
+
+  /* Border colors */
+  --color-border-subtle: #ebdbe9;
+  --color-border-default: #ebdbe9;
+  --color-border-strong: #d8c7d6;
+
+  /* Accent colors */
+  --color-primary-accent: #c5de3d; /* Electric Wasabi */
+  --color-primary-accent-text: #1e1222;
+  --color-primary-accent-hover: #b9d231;
+  --color-brand-plum: #7e4b87;
+  --color-brand-plum-subtle: #f3e4f2;
+
+  /* Status / Semantic */
+  --color-status-success: #3d8b68;
+  --color-status-success-bg: #ecf8cc;
+  --color-status-success-text: #3d5205;
+  --color-status-warning: #c2882b;
+  --color-status-warning-bg: #fffbeb;
+  --color-status-warning-text: #92400e;
+  --color-status-error: #ba1a1a;
+  --color-status-error-bg: #ffdad6;
+  --color-status-error-text: #93000a;
+
+  /* Mock Connection Status */
+  --color-connection-dot: #eab308;
+  --color-connection-text: #786c80;
+
+  /* Dimensions */
+  --sidebar-width: 240px;
+  --header-height: 56px;
+  --content-max-width: 1200px;
+
+  /* Fonts */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
-* {
+.dark,
+[data-theme='dark'] {
+  /* Surface colors */
+  --color-canvas: #120917;
+  --color-sidebar: #160d1e;
+  --color-header: rgba(22, 13, 30, 0.9);
+  --color-card: #1c1224;
+  --color-surface-subtle: #160d1e;
+  --color-surface-container: #1c1224;
+  --color-surface-container-high: #251830;
+  --color-surface-dim: #0f0714;
+  --color-hover: #251830;
+
+  /* Text colors */
+  --color-text-primary: #f6edf8;
+  --color-text-secondary: #a99bb2;
+  --color-text-muted: #b4a6bc;
+  --color-text-disabled: #523d60;
+
+  /* Border colors */
+  --color-border-subtle: #2c1d36;
+  --color-border-default: #2c1d36;
+  --color-border-strong: #3b2848;
+
+  /* Accent colors */
+  --color-primary-accent: #c5de3d; /* Electric Wasabi */
+  --color-primary-accent-text: #120917;
+  --color-primary-accent-hover: #d5ef4d;
+  --color-brand-plum: #c98ee2;
+  --color-brand-plum-subtle: #281735;
+
+  /* Status / Semantic */
+  --color-status-success: #5cb88a;
+  --color-status-success-bg: #132a1e;
+  --color-status-success-text: #5cb88a;
+  --color-status-warning: #e0a84b;
+  --color-status-warning-bg: #2d200a;
+  --color-status-warning-text: #e0a84b;
+  --color-status-error: #f87171;
+  --color-status-error-bg: #3b1824;
+  --color-status-error-text: #ffdad6;
+
+  /* Mock Connection Status */
+  --color-connection-dot: #eab308;
+  --color-connection-text: #a99bb2;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+html {
+  background-color: var(--color-canvas);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background-color: var(--color-canvas);
+  color: var(--color-text-primary);
+  overscroll-behavior: none;
+}
+
+/* Typography tokens per DESIGN.md */
+.font-display-lg {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.font-headline-lg {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.font-headline-md {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.font-headline-sm {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.font-title-md {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.font-body-lg {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 400;
+}
+
+.font-body-md {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.font-body-sm {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.font-label-lg {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.font-label-sm {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.font-mono-md {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.font-mono-sm {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+/* Font size aliases for export compatibility */
+.text-headline-lg { font-size: 32px; line-height: 40px; }
+.text-headline-md { font-size: 24px; line-height: 32px; }
+.text-headline-sm { font-size: 18px; line-height: 26px; }
+.text-title-md { font-size: 16px; line-height: 24px; }
+.text-body-lg { font-size: 15px; line-height: 24px; }
+.text-body-md { font-size: 14px; line-height: 20px; }
+.text-body-sm { font-size: 13px; line-height: 18px; }
+.text-label-lg { font-size: 13px; line-height: 18px; }
+.text-label-sm { font-size: 11px; line-height: 16px; }
+.text-mono-md { font-size: 13px; line-height: 18px; }
+.text-mono-sm { font-size: 11px; line-height: 16px; }
+
+/* Spacing tokens per DESIGN.md */
+:root {
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --margin: 1.5rem;
+  --gutter: 1rem;
+}
+
+/* Focus styles */
+:focus-visible {
+  outline: 2px solid var(--color-brand-plum);
+  outline-offset: 2px;
+}
+
+/* Ink Bleed Canvas & Fallback styles */
+.ink-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.ink-canvas.is-active {
+  visibility: visible;
+}
+
+/* CSS fallback transition when WebGL2 is not available or reduced-motion is requested */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color var(--theme-fade, 0.45s) ease,
+    border-color var(--theme-fade, 0.45s) ease,
+    color var(--theme-fade, 0.45s) ease,
+    fill var(--theme-fade, 0.45s) ease,
+    stroke var(--theme-fade, 0.45s) ease,
+    box-shadow var(--theme-fade, 0.45s) ease !important;
 }

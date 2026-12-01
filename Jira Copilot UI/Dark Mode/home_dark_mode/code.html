@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><title>Jira Copilot</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"primary-container":"#c5de3d","on-secondary":"#ffffff","primary-fixed-dim":"#b9d231","inverse-surface":"#382c3e","secondary-fixed":"#fdd6ff","primary":"#576500","secondary":"#c98ee2","on-surface-variant":"#a99bb2","on-error":"#ffffff","on-primary-container":"#120917","error":"#f87171","surface-container":"#1c1224","surface-container-high":"#251830","surface-bright":"#2c1d36","surface-container-lowest":"#120917","surface-dim":"#0f0714","tertiary-container":"#2e1f3d","secondary-fixed-dim":"#eeb2f5","on-secondary-fixed-variant":"#64346d","secondary-container":"#331940","inverse-on-surface":"#fcecff","surface-tint":"#c5de3d","surface-container-highest":"#2c1d36","outline":"#523d60","on-tertiary-container":"#d4ccff","on-background":"#f6edf8","on-primary-fixed-variant":"#414c00","tertiary-fixed":"#e5deff","on-error-container":"#ffdad6","on-tertiary-fixed":"#1b153d","on-surface":"#f6edf8","on-tertiary":"#ffffff","inverse-primary":"#b9d231","on-secondary-fixed":"#33033e","on-secondary-container":"#f7bafe","on-primary":"#120917","on-tertiary-fixed-variant":"#47416c","error-container":"#3b1824","surface-container-low":"#160d1e","surface":"#120917","background":"#120917","primary-fixed":"#d5ef4d","outline-variant":"#3b2848","on-primary-fixed":"#191e00","surface-variant":"#1c1224","tertiary":"#b3a8e8","tertiary-fixed-dim":"#c8c0f3"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-xl":"2rem","space-xs":"0.25rem","margin":"1.5rem","space-md":"1rem","space-sm":"0.5rem","gutter":"1rem","space-lg":"1.5rem"},"fontFamily":{"label-lg":["Inter"],"label-sm":["Inter"],"headline-sm":["Inter"],"display-lg-mobile":["Newsreader"],"body-md":["Inter"],"headline-md":["Newsreader"],"display-lg":["Newsreader"],"title-md":["Inter"],"body-lg":["Inter"],"headline-lg":["Newsreader"],"mono-sm":["JetBrains Mono"],"body-sm":["Inter"],"mono-md":["JetBrains Mono"]},"fontSize":{"label-lg":["13px",{"lineHeight":"18px","fontWeight":"500"}],"label-sm":["11px",{"lineHeight":"16px","letterSpacing":"0.04em","fontWeight":"600"}],"headline-sm":["18px",{"lineHeight":"26px","letterSpacing":"-0.01em","fontWeight":"600"}],"display-lg-mobile":["32px",{"lineHeight":"38px","letterSpacing":"-0.02em","fontWeight":"500"}],"body-md":["14px",{"lineHeight":"20px","fontWeight":"400"}],"headline-md":["24px",{"lineHeight":"32px","letterSpacing":"-0.01em","fontWeight":"500"}],"display-lg":["40px",{"lineHeight":"48px","letterSpacing":"-0.02em","fontWeight":"500"}],"title-md":["16px",{"lineHeight":"24px","fontWeight":"600"}],"body-lg":["15px",{"lineHeight":"24px","fontWeight":"400"}],"headline-lg":["32px",{"lineHeight":"40px","letterSpacing":"-0.015em","fontWeight":"500"}],"mono-sm":["11px",{"lineHeight":"16px","fontWeight":"500"}],"body-sm":["13px",{"lineHeight":"18px","fontWeight":"400"}],"mono-md":["13px",{"lineHeight":"18px","fontWeight":"500"}]}}}};</script></head><body class="bg-[#120917] font-body-md text-body-md text-[#F6EDF8]"><aside class="fixed left-0 top-0 h-full w-[240px] bg-[#160D1E] border-r border-[#2C1D36] z-50 flex flex-col justify-between py-space-lg px-space-md shadow-2xl"><div><div class="flex items-center gap-space-sm px-space-sm mb-space-xl"><img alt="Jira Copilot Logo" class="h-8 w-auto object-contain brightness-110" src="https://lh3.googleusercontent.com/aida/ALJJyrC6h3IP4pudQ91vfIwitRh7uQx302YH32pxuqKrT9866oql5_qHFzoT5_DBYMz9IWs1P9AIe-gF55kjD5_bKcbp6f9r0LfoPM-z0lcz4LVoJrC9E8nLsz8R71NWgaFttby2xo_W0w6VDDvLk66LS4DmPli-nfcI2Xxv8xcekVOCgWdBb2lIoyY7JRJvHTraGUQrkS-n5O7_pPyV3FPsVlhAg9xp7EC-JWe-0AOPHs4k"/><span class="font-title-md text-title-md text-[#F6EDF8] tracking-tight">Jira Copilot</span></div><nav class="flex flex-col gap-space-xs" data-active-classes="bg-[#C5DE3D] text-[#120917] font-semibold"><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-lg text-label-lg text-[#F6EDF8] bg-[#1C1224] border border-[#2F1E3C] transition-colors" data-path="home" href="#"><span class="material-symbols-outlined text-[18px]">home</span><span>Home</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-lg text-label-lg text-[#A99BB2] hover:bg-[#1C1224] hover:text-[#F6EDF8] transition-colors" data-path="new-analysis" href="#"><span class="material-symbols-outlined text-[18px]">add_circle</span><span>New Analysis</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-lg text-label-lg text-[#A99BB2] hover:bg-[#1C1224] hover:text-[#F6EDF8] transition-colors" data-path="history" href="#"><span class="material-symbols-outlined text-[18px]">history</span><span>History</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-lg text-label-lg text-[#A99BB2] hover:bg-[#1C1224] hover:text-[#F6EDF8] transition-colors" data-path="settings" href="#"><span class="material-symbols-outlined text-[18px]">settings</span><span>Settings</span></a></nav></div><div class="bg-[#1C1224] border border-[#2C1D36] rounded-xl p-space-md shadow-sm"><div class="flex items-center gap-space-sm mb-space-xs"><span class="w-2 h-2 rounded-full bg-[#C5DE3D] shrink-0"></span><span class="font-label-sm text-label-sm text-[#F6EDF8]">Jira Connected</span></div><div class="font-mono-sm text-mono-sm text-[#A99BB2] truncate">acme-eng.atlassian.net</div></div></aside><div class="pl-[240px]"><header class="fixed top-0 left-[240px] right-0 h-14 bg-[#160D1E]/90 backdrop-blur-xl border-b border-[#2C1D36] z-40"><div class="h-full max-w-[1200px] mx-auto px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm font-body-sm text-body-sm text-[#A99BB2]"><span>Home</span><span>/</span><span class="text-[#F6EDF8] font-medium">Sprint 42 Proposal Review</span></div><div class="flex items-center gap-space-md"><button aria-label="Toggle theme" class="flex items-center justify-center w-8 h-8 rounded-lg text-[#A99BB2] hover:bg-[#251830] hover:text-[#F6EDF8] transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">light_mode</span></button><div class="w-8 h-8 rounded-full bg-[#2C1D36] border border-[#3E284D] flex items-center justify-center"><span class="material-symbols-outlined text-[#F6EDF8] text-[18px]">person</span></div></div></div></header><main class="relative pt-14 bg-[#120917] min-h-screen"><div class="flex flex-col w-full">
+<!-- Top Editorial Header & Primary Action Row -->
+<div class="relative w-full max-w-[1200px] mx-auto px-margin pb-space-xl">
+<section class="flex flex-col md:flex-row md:items-end justify-between gap-space-lg pt-space-lg pb-space-lg">
+<div class="max-w-2xl">
+<div class="inline-flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-[#1C1224] border border-[#2F1E3C] text-[#A99BB2] font-mono-sm text-mono-sm mb-space-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-[#C5DE3D]"></span>
+<span>v2.4 Production Engine</span>
+<span class="text-[#523D60]">/</span>
+<span class="text-[#C5DE3D] font-medium">Auto-Sync Active</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-[#F6EDF8] tracking-tight">
+          From meeting notes to Jira actions.
+        </h1>
+<p class="font-body-lg text-body-lg text-[#A99BB2] mt-space-xs max-w-xl">
+          Jira Copilot extracts proposed sprint changes and issue updates from meeting notes and transcripts for human review before updating Jira.
+        </p>
+</div>
+<!-- Primary Action CTA -->
+<div class="shrink-0 flex items-center gap-space-sm">
+<button class="group relative inline-flex items-center justify-center gap-space-xs px-space-lg py-3 rounded-lg bg-[#C5DE3D] text-[#120917] font-semibold font-title-md text-title-md shadow-sm hover:brightness-105 active:scale-[0.99] transition-all cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[20px] transition-transform group-hover:rotate-90">add</span>
+<span>New Analysis</span>
+</button>
+</div>
+</section>
+<!-- Small, Elegant Workflow Strip (3 steps, compact, refined) -->
+<section class="mt-space-sm mb-space-lg">
+<div class="w-full bg-[#160D1E] border border-[#2C1D36] rounded-xl p-space-sm shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-space-xs">
+<!-- Step 1 -->
+<div class="flex-1 flex items-center gap-space-md px-space-md py-space-sm rounded-lg bg-[#1C1224] border border-[#2F1E3C] hover:bg-[#251830] transition-colors">
+<div class="w-8 h-8 rounded-lg bg-[#281735] text-[#C98EE2] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">mic</span>
+</div>
+<div class="min-w-0">
+<div class="font-title-md text-body-md text-[#F6EDF8] flex items-center gap-1.5 font-medium">
+<span>1. Submit notes</span>
+</div>
+<div class="font-body-sm text-body-sm text-[#9B8BA5] truncate">
+              Paste transcripts, docs, or sync audio
+            </div>
+</div>
+</div>
+<div class="hidden md:flex items-center justify-center px-space-xs text-[#523D60]">
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</div>
+<!-- Step 2 -->
+<div class="flex-1 flex items-center gap-space-md px-space-md py-space-sm rounded-lg bg-[#1C1224] border border-[#2F1E3C] hover:bg-[#251830] transition-colors">
+<div class="w-8 h-8 rounded-lg bg-[#281735] text-[#D4CCFF] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">neurology</span>
+</div>
+<div class="min-w-0">
+<div class="font-title-md text-body-md text-[#F6EDF8] flex items-center gap-space-xs font-medium">
+<span>2. Review proposals</span>
+<span class="inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[#331940] text-[#E5A8F4] border border-[#4D2460] tracking-wider">AI validates</span>
+</div>
+<div class="font-body-sm text-body-sm text-[#9B8BA5] truncate">
+              Deterministic AST &amp; schema sanity checks
+            </div>
+</div>
+</div>
+<div class="hidden md:flex items-center justify-center px-space-xs text-[#523D60]">
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</div>
+<!-- Step 3 -->
+<div class="flex-1 flex items-center gap-space-md px-space-md py-space-sm rounded-lg bg-[#1C1224] border border-[#2F1E3C] hover:bg-[#251830] transition-colors">
+<div class="w-8 h-8 rounded-lg bg-[#281735] text-[#C5DE3D] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">done_all</span>
+</div>
+<div class="min-w-0">
+<div class="font-title-md text-body-md text-[#F6EDF8] flex items-center gap-space-xs font-medium">
+<span>3. Apply approved</span>
+<span class="inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[#2C1D36] text-[#F6EDF8] border border-[#3E284D] tracking-wider">Humans decide</span>
+</div>
+<div class="font-body-sm text-body-sm text-[#9B8BA5] truncate">
+              One-click push to Jira API workspace
+            </div>
+</div>
+</div>
+</div>
+</section>
+<!-- Recent Analyses Section -->
+<section class="mt-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<div class="flex items-baseline gap-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-[#F6EDF8] tracking-tight">Recent Analyses</h2>
+<span class="font-label-sm text-label-sm text-[#A99BB2]">Showing 4 recent meeting analyses</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg text-[#A99BB2] hover:bg-[#1C1224] hover:text-[#F6EDF8] font-label-lg text-label-lg transition-colors border border-transparent hover:border-[#2F1E3C]" type="button">
+<span class="material-symbols-outlined text-[16px]">filter_list</span>
+<span>All Projects</span>
+</button>
+</div>
+</div>
+<!-- Analyses Cards Grid / Mosaic -->
+<div class="grid grid-cols-1 gap-space-sm">
+<!-- Card 1: Sprint 24 Standup (Ready for Review) -->
+<article class="group relative rounded-xl bg-[#1C1224] border border-[#2F1E3C] p-space-md shadow-sm hover:bg-[#251830] transition-all">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-[#281735] text-[#C98EE2] flex items-center justify-center shrink-0 mt-0.5 border border-[#3D2550]">
+<span class="material-symbols-outlined text-[22px]">forum</span>
+</div>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-space-sm mb-1">
+<span class="font-mono-md text-mono-md px-2 py-0.5 rounded bg-[#281735] text-[#F6EDF8] font-medium tracking-wide border border-[#3E284D]">
+                    CORE
+                  </span>
+<h3 class="font-title-md text-title-md text-[#F6EDF8] font-semibold truncate">
+                    Sprint 24 Standup
+                  </h3>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[#C5DE3D] text-[#120917] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-[#120917]"></span>
+                    Ready for Review
+                  </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-[#A99BB2]">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+                    Today, Oct 24 • 09:30 AM (14m transcript)
+                  </span>
+<span class="text-[#3B2848]">•</span>
+<span class="text-[#F87171] font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">flag</span>
+                    4 proposals • 1 warning (ambiguous owner)
+                  </span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-end gap-space-sm shrink-0 pt-space-xs lg:pt-0">
+<span class="hidden sm:inline-block font-mono-sm text-mono-sm text-[#A99BB2] mr-space-sm">
+                4 items staged
+              </span>
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-[#C5DE3D] text-[#120917] font-semibold font-label-lg text-label-lg shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer" type="button">
+<span>Review Proposals</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Quick breakdown strip embedded in card -->
+<div class="mt-space-md pt-space-sm flex items-center gap-space-lg overflow-x-auto text-[#A99BB2] font-mono-sm text-mono-sm bg-[#160D1E]/90 border border-[#2C1D36] rounded-lg px-space-md py-2">
+<span class="text-[#F6EDF8] font-medium">Proposed:</span>
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-[#C98EE2]"></span>
+              CORE-412 (Story pts update 5→8)
+            </span>
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-[#C98EE2]"></span>
+              CORE-419 (New sub-task: DB migration)
+            </span>
+<span class="flex items-center gap-1 text-[#A99BB2]">
+              +2 more items
+            </span>
+</div>
+</article>
+<!-- Card 2: API Integration Planning (Processing) -->
+<article class="group relative rounded-xl bg-[#1C1224] border border-[#2F1E3C] p-space-md shadow-sm hover:bg-[#251830] transition-all">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-[#281735] text-[#D4CCFF] flex items-center justify-center shrink-0 mt-0.5 border border-[#3D2550]">
+<span class="material-symbols-outlined text-[22px]">graphic_eq</span>
+</div>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-space-sm mb-1">
+<span class="font-mono-md text-mono-md px-2 py-0.5 rounded bg-[#281735] text-[#F6EDF8] font-medium tracking-wide border border-[#3E284D]">
+                    API
+                  </span>
+<h3 class="font-title-md text-title-md text-[#F6EDF8] font-semibold truncate">
+                    API Integration Planning
+                  </h3>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[#2E1F3D] text-[#E5A8F4] border border-[#4D2460]">
+<span class="w-1.5 h-1.5 rounded-full bg-[#C98EE2] animate-pulse"></span>
+                    Processing (64%)
+                  </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-[#A99BB2]">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+                    Yesterday, Oct 23 • 02:15 PM (38m audio)
+                  </span>
+<span class="text-[#3B2848]">•</span>
+<span class="text-[#C98EE2] font-medium">
+                    Extracting action items &amp; dependency graph...
+                  </span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-end gap-space-sm shrink-0 pt-space-xs lg:pt-0">
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-[#281735] border border-[#3E284D] text-[#F6EDF8] font-label-lg text-label-lg hover:bg-[#341F44] transition-colors cursor-pointer" type="button">
+<span>View Status</span>
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+</button>
+</div>
+</div>
+<!-- Dynamic Progress Bar -->
+<div class="mt-space-md w-full bg-[#160D1E] h-1.5 rounded-full overflow-hidden border border-[#2C1D36]">
+<div class="bg-[#C98EE2] h-full rounded-full transition-all duration-500" style="width: 64%"></div>
+</div>
+</article>
+<!-- Card 3: Frontend Review Meeting (Applied) -->
+<article class="group relative rounded-xl bg-[#1C1224] border border-[#2F1E3C] p-space-md shadow-sm hover:bg-[#251830] transition-all">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-[#281735] text-[#C98EE2] flex items-center justify-center shrink-0 mt-0.5 border border-[#3D2550]">
+<span class="material-symbols-outlined text-[22px]">description</span>
+</div>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-space-sm mb-1">
+<span class="font-mono-md text-mono-md px-2 py-0.5 rounded bg-[#281735] text-[#F6EDF8] font-medium tracking-wide border border-[#3E284D]">
+                    WEB
+                  </span>
+<h3 class="font-title-md text-title-md text-[#F6EDF8] font-semibold truncate">
+                    Frontend Review Meeting
+                  </h3>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[#23361A] text-[#C5DE3D] border border-[#3A5624]">
+<span class="material-symbols-outlined text-[14px] text-[#C5DE3D]">check_circle</span>
+                    Applied
+                  </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-[#A99BB2]">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+                    Oct 22, 2024 • 11:00 AM (22m notes)
+                  </span>
+<span class="text-[#3B2848]">•</span>
+<span class="font-mono-sm text-mono-sm text-[#F6EDF8] font-medium">
+                    6 of 6 synced to Jira
+                  </span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-end gap-space-sm shrink-0 pt-space-xs lg:pt-0">
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg text-[#A99BB2] hover:text-[#F6EDF8] hover:bg-[#281735] border border-transparent hover:border-[#3E284D] font-label-lg text-label-lg transition-colors cursor-pointer" type="button">
+<span>View Summary</span>
+<span class="material-symbols-outlined text-[16px]">receipt_long</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Card 4: Auth Rate-Limiter Architecture (Failed) -->
+<article class="group relative rounded-xl bg-[#1C1224] border border-[#2F1E3C] p-space-md shadow-sm hover:bg-[#251830] transition-all">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-[#281735] text-[#F87171] flex items-center justify-center shrink-0 mt-0.5 border border-[#3D2550]">
+<span class="material-symbols-outlined text-[22px]">warning</span>
+</div>
+<div class="min-w-0">
+<div class="flex flex-wrap items-center gap-space-sm mb-1">
+<span class="font-mono-md text-mono-md px-2 py-0.5 rounded bg-[#281735] text-[#F6EDF8] font-medium tracking-wide border border-[#3E284D]">
+                    INFRA
+                  </span>
+<h3 class="font-title-md text-title-md text-[#F6EDF8] font-semibold truncate">
+                    Auth Rate-Limiter Architecture
+                  </h3>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[#3B1824] text-[#FCA5A5] border border-[#5A2033]">
+<span class="w-1.5 h-1.5 rounded-full bg-[#EF4444]"></span>
+                    Analysis Failed
+                  </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-body-sm text-[#A99BB2]">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+                    Oct 20, 2024 • 04:00 PM (45m transcript)
+                  </span>
+<span class="text-[#3B2848]">•</span>
+<span class="text-[#F87171] font-medium">
+                    Audio quality degraded • 0 issues parsed
+                  </span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-end gap-space-sm shrink-0 pt-space-xs lg:pt-0">
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-[#281735] border border-[#3E284D] text-[#F6EDF8] hover:bg-[#341F44] font-label-lg text-label-lg transition-colors cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[16px]">refresh</span>
+<span>Retry Analysis</span>
+</button>
+</div>
+</div>
+</article>
+</div>
+</section>
+<!-- Quick Stats & System Health Strip (Compact, low profile) -->
+<section class="mt-space-lg pt-space-sm">
+<div class="rounded-xl bg-[#1C1224] border border-[#2F1E3C] p-space-md flex flex-col md:flex-row md:items-center justify-between gap-space-md shadow-sm">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-[#C5DE3D] flex items-center justify-center text-[#120917] shrink-0 font-bold">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-mono-md text-mono-md text-[#F6EDF8] font-semibold">acme-eng.atlassian.net</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-[#281735] text-[#F6EDF8] border border-[#3E284D]">
+                OAuth 2.0 Healthy
+              </span>
+</div>
+<div class="font-body-sm text-body-sm text-[#A99BB2]">
+              Webhook sync response time: <span class="font-mono-sm text-mono-sm text-[#F6EDF8]">82ms</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-xl text-right">
+<div class="text-left md:text-right">
+<div class="font-label-sm text-label-sm text-[#A99BB2] uppercase tracking-wider">
+              Sprint 42 Accuracy
+            </div>
+<div class="font-mono-md text-mono-md text-[#F6EDF8] font-semibold">
+              38 proposals • <span class="text-[#C5DE3D] font-bold">97.4% human approval</span>
+</div>
+</div>
+<!-- Mini Inline Bar / Sparkline Indicator -->
+<div class="hidden sm:flex items-center gap-1 h-6">
+<span class="w-1.5 h-6 rounded-full bg-[#C5DE3D]"></span>
+<span class="w-1.5 h-5 rounded-full bg-[#C5DE3D]"></span>
+<span class="w-1.5 h-6 rounded-full bg-[#C5DE3D]"></span>
+<span class="w-1.5 h-6 rounded-full bg-[#C5DE3D]"></span>
+<span class="w-1.5 h-4 rounded-full bg-[#9EAF24]"></span>
+<span class="w-1.5 h-6 rounded-full bg-[#C5DE3D]"></span>
+<span class="w-1.5 h-6 rounded-full bg-[#C5DE3D]"></span>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div></main></div></body></html>
