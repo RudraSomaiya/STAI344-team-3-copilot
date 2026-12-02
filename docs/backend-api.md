@@ -101,6 +101,7 @@ python -m backend.demo_run         # one real run, see "Going live"
 
 - The list of open tickets a meeting was analysed against is kept in memory. After a restart it is
   read from Jira again the first time an action of that meeting is edited.
-- `backend/jira/client.py` cuts tool output at 4000 characters, so a project with many open tickets
-  can fail to load, or load as empty.
+- `backend/jira/client.py` keeps only the first 4000 characters of every Jira answer. The ticket reader lifts
+  that limit while it reads, and fails loudly if an answer still cannot be read. Raising
+  `MAX_TOOL_RESULT_CHARS` in that file would remove the need for this.
 - An action rejected by the checks cannot be edited and approved afterwards.

@@ -155,7 +155,8 @@ def main(argv: List[str] = None) -> int:
     except Exception as exc:
         print("Could not read the tickets from Jira.\n  " + explain(exc))
         return 1
-    print(f"  {len(found)} open ticket(s) found.")
+    keys = ", ".join(t["key"] for t in found[:12]) + (" ..." if len(found) > 12 else "")
+    print(f"  {len(found)} open ticket(s) found" + (f": {keys}" if found else "."))
 
     with TestClient(app) as client:  # one session, so the Jira connection is reused
         return run_demo(client, transcript, assume_yes=args.yes)

@@ -54,3 +54,43 @@ def test_a_failed_search_is_an_error_not_an_empty_list(real_mode):
 def test_real_mode_refuses_a_project_that_is_not_allowlisted(real_mode):
     with pytest.raises(ProjectNotAllowlistedError):
         tickets.get_open_tickets("PM")  # graded board: never touched
+
+
+def long_issue(number):
+    return {**issue(f"TEST-{number}", f"Ticket number {number}", "To Do"), "description": "x" * 400}
+
+
+def test_a_long_search_answer_is_read_completely(real_mode):
+    """About 30 tickets are far longer than the 4000 characters the client keeps."""
+    for number in range(1, 31):
+        real_mode.issues[f"TEST-{number}"] = long_issue(number)
+    found = tickets.get_open_tickets("TEST")
+    assert [t["key"] for t in found] == [f"TEST-{n}" for n in range(1, 31)]
+
+
+def test_the_size_limit_is_put_back_after_reading(real_mode):
+    from backend.jira import client as jira_client
+    before = jira_client.MAX_TOOL_RESULT_CHARS
+    tickets.get_open_tickets("TEST")
+    assert jira_client.MAX_TOOL_RESULT_CHARS == before
+
+
+def test_a_project_with_no_open_tickets_gives_an_empty_list(real_mode):
+    assert tickets.get_open_tickets("TEST") == []
+
+
+def test_tickets_that_cannot_be_read_are_an_error_not_an_empty_list(monkeypatch, jira_config):
+    """The old behaviour: an unreadable answer looked like 'no open tickets' and caused duplicates."""
+    from mcp.types import CallToolResult, TextContent
+
+    class Garbled:
+        async def call_tool(self, name, arguments):
+            text = '{"issues": [{"key": "TEST-1", "summary": "cut off in the mi'
+            return CallToolResult(content=[TextContent(type="text", text=text)], is_error=False)
+
+    monkeypatch.setenv("JIRA_MODE", "real")
+    monkeypatch.setattr(tickets.JiraConfig, "from_env", classmethod(lambda cls, env_path=None: jira_config))
+    monkeypatch.setattr(tickets, "JiraMcpClient", lambda cfg: JiraMcpClient(cfg, transport=Garbled()))
+    with pytest.raises(tickets.TicketFetchError) as info:
+        tickets.get_open_tickets("TEST")
+    assert "could not be read" in str(info.value)
