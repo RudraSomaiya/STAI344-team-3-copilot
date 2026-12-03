@@ -111,3 +111,37 @@ def test_unknown_meeting_returns_404():
     r = client.get("/api/v1/meetings/meet_nope")
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_nothing_actionable_says_so():
+    body = detail(client, submit(client, transcript="..."))
+    assert body["status"] == "ready" and body["actions"] == []
+    assert "Nothing actionable" in body["message"]
+    assert detail(client, submit(client))["message"] is None
+
+
+def test_a_failed_meeting_can_be_retried(monkeypatch):
+    from backend.ai_pipeline import analyze as real_analyze
+    attempts = {"n": 0}
+
+    def fails_once(**kwargs):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise RuntimeError("all models failed")
+        return real_analyze(**kwargs)
+
+    monkeypatch.setattr("backend.services.meeting_processor.analyze", fails_once)
+    meeting_id = submit(client)
+    assert detail(client, meeting_id)["status"] == "failed"
+
+    r = client.post(f"/api/v1/meetings/{meeting_id}/retry")
+    assert r.status_code == 202 and r.json()["status"] == "processing"
+    body = detail(client, meeting_id)
+    assert body["status"] == "ready" and body["error"] is None
+    assert len(body["actions"]) == 2
+
+
+def test_only_a_failed_meeting_can_be_retried():
+    meeting_id = submit(client)
+    assert client.post(f"/api/v1/meetings/{meeting_id}/retry").status_code == 409
+    assert client.post("/api/v1/meetings/meet_nope/retry").status_code == 404

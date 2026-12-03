@@ -27,6 +27,21 @@ def submit_meeting(meeting: MeetingCreate, background_tasks: BackgroundTasks):
             "message": "Meeting submitted. Check its status with GET /meetings/{id}."}
 
 
+@router.post("/meetings/{meeting_id}/retry", status_code=202, response_model=MeetingAccepted)
+def retry_meeting(meeting_id: str, background_tasks: BackgroundTasks):
+    """Run a failed meeting again (PRD section 13: a failed meeting is retryable)."""
+    db = store.get_db()
+    meeting = db.get_meeting(meeting_id)
+    if meeting is None:
+        raise HTTPException(status_code=404, detail="Meeting not found")
+    if meeting.status != "failed":
+        raise HTTPException(status_code=409, detail=f"Only a failed meeting can be retried, this one is {meeting.status}")
+    db.update_meeting_status(meeting_id, "processing")
+    background_tasks.add_task(process_meeting, meeting_id)
+    return {"meeting_id": meeting_id, "status": "processing",
+            "message": "Trying again. Check its status with GET /meetings/{id}."}
+
+
 @router.get("/meetings", response_model=List[MeetingHistoryItem])
 def list_meetings():
     return [m.to_dict() for m in store.get_db().list_meetings()]

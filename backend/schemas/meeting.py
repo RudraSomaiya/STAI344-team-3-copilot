@@ -43,6 +43,7 @@ class MeetingDetail(BaseModel):
     status: MeetingStatus
     model: Optional[str] = None
     error: Optional[str] = None
+    message: Optional[str] = None
     actions: List[ActionResponse] = []
     problems: List[Problem] = []
     results: List[ActionResultItem] = []

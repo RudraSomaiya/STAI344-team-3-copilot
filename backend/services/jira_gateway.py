@@ -13,13 +13,15 @@ from backend.db.result_store import SqliteActionResultStore
 from backend.jira.client import JiraMcpClient
 from backend.jira.config import ConfigurationError, JiraConfig
 from backend.jira.service import JiraIssueService
+from backend.services.jira_adapter import RealShapeClient
 
 
 @lru_cache(maxsize=1)
 def _build_service() -> JiraIssueService:
     config = JiraConfig.from_env()
     config.validate_credentials()
-    return JiraIssueService(config, JiraMcpClient(config), result_store=SqliteActionResultStore())
+    return JiraIssueService(config, RealShapeClient(JiraMcpClient(config)),
+                            result_store=SqliteActionResultStore())
 
 
 def get_jira_service() -> JiraIssueService:

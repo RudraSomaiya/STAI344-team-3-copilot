@@ -6,13 +6,12 @@ otherwise        use two fake tickets, so the API runs without Jira
 """
 import asyncio
 import os
-from contextlib import contextmanager
 from typing import Any, Dict, List
 
-from backend.jira import client as jira_client
 from backend.jira.client import JiraMcpClient
 from backend.jira.config import JiraConfig
 from backend.jira.snapshot import get_open_tickets as fetch_snapshot
+from backend.services.jira_adapter import full_tool_output
 
 _STAND_IN: List[Dict[str, Any]] = [
     {"key": "TEST-1", "status": "To Do",
@@ -26,17 +25,7 @@ class TicketFetchError(Exception):
     pass
 
 
-@contextmanager
-def _full_tool_output():
-    """backend/jira/client.py cuts every tool answer at 4000 characters. A search that returns a
-    handful of tickets is longer than that, the JSON breaks, and the list used to come back empty.
-    The cap is lifted while the tickets are read."""
-    original = jira_client.MAX_TOOL_RESULT_CHARS
-    jira_client.MAX_TOOL_RESULT_CHARS = 1_000_000
-    try:
-        yield
-    finally:
-        jira_client.MAX_TOOL_RESULT_CHARS = original
+_full_tool_output = full_tool_output
 
 
 async def fetch_open_tickets(client: JiraMcpClient, project_key: str, config: JiraConfig) -> List[Dict[str, Any]]:

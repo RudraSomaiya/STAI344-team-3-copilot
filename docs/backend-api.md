@@ -27,6 +27,10 @@ pip install uv                  # the Jira connector starts with uvx
 python -m backend.demo_run      # notes -> AI -> approve -> Jira, asks before writing
 ```
 
+To assign new tickets to their owners, run `python -m backend.find_accounts` once. It looks up each
+roster member's Jira account id and saves them in `.env` as `JIRA_ROSTER_MAP`. Without it, tickets are
+created unassigned.
+
 `demo_run` prints each proposed action with the sentence it came from, then the Jira ticket links it
 created. Use `--notes my.txt` for your own notes. Without a Groq key only the laptop model can answer:
 download it once with `ollama pull qwen2.5:7b`.
@@ -69,12 +73,21 @@ Ids are text: `meet_...` for meetings and `act_...` for actions.
 | `GET /health` | The API is running |
 | `GET /api/v1/projects` | Projects the user may choose |
 | `POST /api/v1/meetings` | Submit title, meeting_date, project_key, transcript (up to 15,000 characters). Returns 202 and a meeting_id |
+| `POST /api/v1/meetings/{id}/retry` | Run a failed meeting again (409 unless it failed) |
 | `GET /api/v1/meetings` | History of meetings, newest first |
-| `GET /api/v1/meetings/{id}` | Status (`processing`, `ready`, `applied`, `failed`), model used, actions, problems and results |
+| `GET /api/v1/meetings/{id}` | Status (`processing`, `ready`, `applied`, `failed`), model used, actions, problems and results. `message` says so when nothing actionable was found |
 | `PATCH /api/v1/actions/{id}` | Edit an action before approval. Editing an approved action clears the approval |
 | `POST /api/v1/actions/{id}/approve` | Approve a pending action |
 | `POST /api/v1/actions/{id}/reject` | Reject a pending or approved action |
 | `POST /api/v1/meetings/{id}/apply` | Write every approved action to Jira (needs `JIRA_MODE=real`). Returns one result per action. A second call returns the stored results and runs nothing again |
+
+## How Jira is called
+
+`backend/services/jira_adapter.py` sits in front of Dakshya's client. `jira_update_issue` only accepts
+`summary`, `description`, `assignee` and `labels` inside a `fields` object, and Jira replaces a whole
+label list, so the adapter rewrites those calls and keeps the labels a ticket already has. Calls that
+are already in the right shape pass through untouched, so it can be deleted once the mapper sends
+`fields` itself. `tests/test_jira_adapter.py` uses a transport that behaves like the real connector.
 
 ## Errors
 

@@ -85,7 +85,9 @@ def result_view(record: ResultRecord, action_type: str) -> dict:
 def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
     records = db.list_actions_for_meeting(meeting.id)
     types = {a.id: a.type for a in records}
+    nothing = meeting.status == "ready" and not records
     return {
+        "message": "Nothing actionable was found in the notes. Nothing will be written to Jira." if nothing else None,
         "id": meeting.id, "title": meeting.title, "meeting_date": meeting.meeting_date,
         "project_key": meeting.project_key, "status": meeting.status,
         "model": meeting.model, "error": meeting.error,
