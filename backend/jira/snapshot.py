@@ -170,6 +170,7 @@ async def get_open_tickets(
     jql = f"project = '{clean_project}' AND statusCategory != Done ORDER BY updated DESC"
     arguments: Dict[str, Any] = {
         "jql": jql,
+        "fields": "key,summary,status,assignee",
         "limit": max_results,
     }
 
@@ -198,21 +199,42 @@ async def get_open_tickets(
             return []
 
         # Parse issues from tool result data or output text
-        issues_raw: List[Any] = []
-        if tool_result.data:
+        issues_raw: Optional[List[Any]] = None
+        if tool_result.data is not None:
             if isinstance(tool_result.data, dict):
-                issues_raw = tool_result.data.get("issues", [])
-                if not issues_raw and isinstance(tool_result.data.get("values"), list):
+                if "issues" in tool_result.data:
+                    issues_raw = tool_result.data.get("issues", [])
+                elif isinstance(tool_result.data.get("values"), list):
                     issues_raw = tool_result.data.get("values", [])
+                else:
+                    issues_raw = []
             elif isinstance(tool_result.data, list):
                 issues_raw = tool_result.data
 
-        if not issues_raw and tool_result.output_text:
+        if issues_raw is None and tool_result.output_text:
             parsed = parse_json_safely(tool_result.output_text)
-            if isinstance(parsed, dict):
-                issues_raw = parsed.get("issues", [])
+            if isinstance(parsed, dict) and ("issues" in parsed or "values" in parsed):
+                issues_raw = parsed.get("issues") or parsed.get("values") or []
             elif isinstance(parsed, list):
                 issues_raw = parsed
+            elif tool_result.output_text.strip():
+                err_msg = f"MCP search returned unparseable output for project '{clean_project}'."
+                logger.warning(err_msg)
+                if audit_logger:
+                    audit_logger.log_event(
+                        request_id=req_id,
+                        action_type="snapshot",
+                        outcome="failed",
+                        duration_ms=timer.duration_ms,
+                        tool_name="jira_search",
+                        message=err_msg,
+                        details={"project": clean_project},
+                    )
+                if raise_on_error:
+                    raise SnapshotError(err_msg)
+                return []
+
+        issues_raw = issues_raw or []
 
         # Normalize and filter
         normalized_tickets: List[Dict[str, Any]] = []

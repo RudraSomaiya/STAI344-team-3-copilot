@@ -81,7 +81,7 @@ class DarnDatabase:
     def list_meetings(self) -> List[MeetingRecord]:
         """List all past meetings ordered by creation time descending (History view)."""
         with get_db_connection(self.db_path) as conn:
-            cursor = conn.execute("SELECT * FROM meetings ORDER BY created_at DESC")
+            cursor = conn.execute("SELECT * FROM meetings ORDER BY created_at DESC, rowid DESC")
             return [MeetingRecord.from_row(r) for r in cursor.fetchall()]
 
     def update_meeting_status(
@@ -237,7 +237,7 @@ class DarnDatabase:
         elif not include_rejected:
             query += " AND state != 'rejected'"
 
-        query += " ORDER BY created_at ASC"
+        query += " ORDER BY created_at ASC, rowid ASC"
 
         with get_db_connection(self.db_path) as conn:
             cursor = conn.execute(query, tuple(params))
