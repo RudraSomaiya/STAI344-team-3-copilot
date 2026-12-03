@@ -30,6 +30,8 @@ from core.llm import LLMError  # noqa: E402
 from evals.run_actions_eval import FIXTURES, score  # noqa: E402
 
 OUT_DIR = ROOT / "evals" / "results" / "benchmark"
+# Fixture meeting kinds -> PRD 7.4 meeting_type (used by prompt v5, ignored by v1 to v4)
+MEETING_TYPE = {"planning": "sprint_planning", "standup": "standup"}
 MAX_CONSECUTIVE_ERRORS = 3
 
 # Pass criteria, fixed before any run (see docs/model-study.md).
@@ -55,6 +57,7 @@ def run_model(cfg, fixtures, runs, prompt):
             try:
                 out = extract_actions_detailed(fx["transcript"], fx["tickets"], fx["roster"], model=cfg["spec"],
                                                prompt_version=prompt, today=fx["date"],
+                                               meeting_type=MEETING_TYPE.get(fx["meeting"]),
                                                structured=cfg.get("structured", "schema"), extra=cfg.get("extra"))
             except LLMError as e:
                 rec["error"] = str(e)

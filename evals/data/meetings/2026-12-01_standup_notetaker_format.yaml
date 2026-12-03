@@ -1,0 +1,55 @@
+name: Standup in notetaker format, with an uncorrected speaker label
+date: "2026-12-01"
+source: >
+  Synthetic. Written for PM-114 in the shape of an AI notetaker summary (overview, updates,
+  decisions, an "Action Items" list with "Name: task" owners). Not a recorded meeting.
+kind: synthetic
+meeting: standup
+roster: [Nishi Kasat, Dakshya Hegde, Rudra Somaiya, Arya]
+tickets:
+  - {key: PM-117, status: In Progress, summary: Build the homepage and New Analysis page, assignee: Nishi Kasat}
+  - {key: PM-121, status: In Review, summary: Connect the AI pipeline to the backend, assignee: Dakshya Hegde}
+  - {key: PM-114, status: To Do, summary: Write prompt v5 for imported notes, assignee: Rudra Somaiya}
+  - {key: PM-125, status: To Do, summary: Add Teams channel posting, assignee: Arya}
+# "Speaker 3" was never renamed by the note taker: the create is expected, but with no assignee
+# (validate_plan rejects any assignee that is not on the roster).
+expected:
+  - type: transition
+    issue_key: PM-117
+    target_status: Done
+  - type: transition
+    issue_key: PM-121
+    target_status: Done
+  - type: transition
+    issue_key: PM-114
+    target_status: In Progress
+  - type: flag_blocker
+    issue_key: PM-125
+  - type: create
+    assignee: Nishi
+    keywords: [[review], [page, screen]]
+  - type: create
+    keywords: [[wispr], [settings]]
+  - type: create
+    keywords: [[jira, tickets, ticket]]
+    optional: true
+transcript: |
+  Weekly standup, 1 December 2026
+
+  Overview
+  The team went through progress on the MVP. The homepage and the AI pipeline are merged, prompt work has started, and Teams posting is waiting on university IT.
+
+  Updates
+  - Nishi Kasat said the homepage and the New Analysis page are finished and merged into main.
+  - Dakshya Hegde reported that the AI pipeline pull request was approved and merged yesterday.
+  - Rudra Somaiya has started writing prompt v5 for notes imported from Wispr Flow.
+  - Arya cannot continue the Teams channel posting until university IT approves the app registration.
+  - Speaker 3 suggested the team agree on one set of Wispr Flow export settings.
+
+  Decisions
+  - The Review page is the next frontend screen.
+
+  Action Items
+  - Nishi Kasat: Build the Review page
+  - Speaker 3: Share the recommended Wispr Flow export settings with the team
+  - Everyone: Update your own Jira tickets before Friday
