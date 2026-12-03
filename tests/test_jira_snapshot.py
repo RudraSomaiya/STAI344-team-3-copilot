@@ -280,3 +280,55 @@ def test_helper_functions_unit():
         "summary": "My Feature Summary",
         "assignee": "Arya",
     }
+
+
+@pytest.mark.asyncio
+async def test_get_open_tickets_requests_minimal_fields(populated_mock_transport, jira_config):
+    """Verify jira_search requests only the required snapshot fields to keep payloads compact."""
+    client = JiraMcpClient(config=jira_config, transport=populated_mock_transport)
+    await get_open_tickets("TEST", client=client, config=jira_config)
+
+    search_calls = [args for name, args in populated_mock_transport.call_history if name == "jira_search"]
+    assert len(search_calls) == 1
+    assert search_calls[0]["fields"] == "key,summary,status,assignee"
+
+
+@pytest.mark.asyncio
+async def test_get_open_tickets_large_response_exceeding_4000_chars(mock_transport, jira_config):
+    """Ensure open-ticket payloads larger than 4,000 chars are not truncated mid-JSON."""
+    mock_transport.issues = {
+        f"TEST-{i}": {
+            "key": f"TEST-{i}",
+            "summary": f"Implement backend integration module part {i} with validation checks",
+            "status": {"name": "To Do", "statusCategory": {"key": "new", "name": "To Do"}},
+            "assignee": {"displayName": "Dakshya Hegde"},
+        }
+        for i in range(1, 46)
+    }
+    raw_len = len(json.dumps({"issues": list(mock_transport.issues.values()), "total": 45}))
+    assert raw_len > 4000
+
+    client = JiraMcpClient(config=jira_config, transport=mock_transport)
+    tickets = await get_open_tickets("TEST", client=client, config=jira_config, raise_on_error=True)
+    assert len(tickets) == 45
+    assert tickets[0]["key"] == "TEST-1"
+    assert tickets[-1]["key"] == "TEST-45"
+
+
+@pytest.mark.asyncio
+async def test_get_open_tickets_malformed_json_raises_when_configured(jira_config):
+    """Non-JSON response from jira_search raises SnapshotError when raise_on_error=True."""
+    class MalformedTransport:
+        async def call_tool(self, name: str, arguments: Dict[str, Any]) -> CallToolResult:
+            return CallToolResult(
+                content=[TextContent(type="text", text='{"issues": [{"key": "TEST-1"')],
+                is_error=False,
+            )
+
+    client = JiraMcpClient(config=jira_config, transport=MalformedTransport())
+
+    assert await get_open_tickets("TEST", client=client, config=jira_config, raise_on_error=False) == []
+
+    with pytest.raises(SnapshotError) as exc_info:
+        await get_open_tickets("TEST", client=client, config=jira_config, raise_on_error=True)
+    assert "unparseable output" in str(exc_info.value)
