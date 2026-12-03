@@ -1,0 +1,374 @@
+"""Full-Lifecycle End-to-End Backend System Integration Tests (PM-125 / Task D5).
+
+Verifies the entire Jira Copilot backend working together across all 4 subsystems:
+1. FastAPI HTTP API & Unified Error Handling (backend/main.py, routes/, schemas/, errors.py)
+2. Background AI/ML Pipeline & Fallback Chain (backend/services/meeting_processor.py,
+   backend/ai_pipeline.py, core/actions.py, backend/rules.py)
+3. Durable SQLite Persistence & Idempotency Store (backend/db/, backend/store.py)
+4. Jira MCP Snapshot & Execution Service (backend/tickets.py, backend/jira/snapshot.py,
+   backend/jira/service.py, backend/services/jira_gateway.py)
+
+Only external network boundaries (core.actions.chat and Jira MCP transport) are mocked.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Dict
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import rules, store, tickets
+from backend.db.result_store import SqliteActionResultStore
+from backend.jira.client import JiraMcpClient
+from backend.jira.service import JiraIssueService
+from backend.main import app
+from backend.services.jira_gateway import get_jira_service
+from core import actions as core_actions
+from core.llm import ChatResult, LLMError
+from tests.api_helpers import detail, fresh_db  # noqa: F401
+
+client = TestClient(app)
+
+MAIN_MODEL = "groq:qwen/qwen3.8-27b"
+BACKUP_MODEL = "groq:openai/gpt-oss-120b"
+
+TRANSCRIPT = (
+    "I finished the API design on TEST-10 this morning. "
+    "Arya is taking over the review screen ticket TEST-11. "
+    "I am stuck on TEST-12 because staging OAuth credentials are missing. "
+    "Nishi will build the history filter endpoint next. "
+    "Also check TEST-999 which is not on the board."
+)
+
+
+@pytest.fixture
+def e2e_env(fresh_db, monkeypatch, jira_config, mock_transport):
+    """Wire real SQLite, real core/actions validation, and mock Jira + LLM network layers."""
+    monkeypatch.setenv("AI_MODE", "real")
+    monkeypatch.setenv("JIRA_MODE", "real")
+    monkeypatch.delenv("AI_MODELS", raising=False)
+
+    if hasattr(rules.get_config, "cache_clear"):
+        rules.get_config.cache_clear()
+    monkeypatch.setattr(rules, "get_config", lambda: jira_config)
+    monkeypatch.setattr(tickets.JiraConfig, "from_env", classmethod(lambda cls, env_path=None: jira_config))
+    monkeypatch.setattr(tickets, "JiraMcpClient", lambda cfg: JiraMcpClient(cfg, transport=mock_transport))
+
+    # Pre-seed Jira TEST project with open tickets + one Done ticket (to confirm filtering)
+    mock_transport.issues = {
+        "TEST-10": {
+            "key": "TEST-10",
+            "summary": "Design the Copilot API endpoints",
+            "status": {"name": "To Do", "statusCategory": {"key": "new", "name": "To Do"}},
+            "issuetype": {"name": "Task"},
+            "assignee": {"displayName": "Dakshya Hegde", "accountId": "712020:dakshya-account-id"},
+            "labels": [],
+            "comments": [],
+            "description": None,
+        },
+        "TEST-11": {
+            "key": "TEST-11",
+            "summary": "Build the review screen",
+            "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate", "name": "In Progress"}},
+            "issuetype": {"name": "Task"},
+            "assignee": {"displayName": "Nishi Kasat", "accountId": "712020:nishi-account-id"},
+            "labels": [],
+            "comments": [],
+            "description": None,
+        },
+        "TEST-12": {
+            "key": "TEST-12",
+            "summary": "Set up OAuth staging integration",
+            "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate", "name": "In Progress"}},
+            "issuetype": {"name": "Task"},
+            "assignee": None,
+            "labels": [],
+            "comments": [],
+            "description": None,
+        },
+        "TEST-99": {
+            "key": "TEST-99",
+            "summary": "Archived completed setup",
+            "status": {"name": "Done", "statusCategory": {"key": "done", "name": "Done"}},
+            "issuetype": {"name": "Task"},
+            "assignee": None,
+            "labels": [],
+            "comments": [],
+            "description": None,
+        },
+    }
+
+    def build_service() -> JiraIssueService:
+        mcp_client = JiraMcpClient(config=jira_config, transport=mock_transport)
+        return JiraIssueService(
+            config=jira_config,
+            client=mcp_client,
+            result_store=SqliteActionResultStore(),
+        )
+
+    app.dependency_overrides[get_jira_service] = build_service
+
+    class EnvHandle:
+        def __init__(self):
+            self.transport = mock_transport
+            self.llm_calls = []
+
+        def install_llm(self, responses: Dict[str, object]) -> None:
+            def fake_chat(spec, messages, schema=None, structured="schema", extra=None, **kwargs):
+                self.llm_calls.append((spec, structured, messages))
+                step = responses[spec]
+                if isinstance(step, Exception):
+                    raise step
+                return step
+
+            monkeypatch.setattr(core_actions, "chat", fake_chat)
+
+        def rebuild_service_for_restart(self) -> None:
+            store._snapshots.clear()
+            app.dependency_overrides[get_jira_service] = build_service
+
+    handle = EnvHandle()
+    yield handle
+    app.dependency_overrides.clear()
+    if hasattr(rules.get_config, "cache_clear"):
+        rules.get_config.cache_clear()
+
+
+def test_full_backend_e2e_lifecycle_all_four_action_types(e2e_env):
+    """End-to-end: submit meeting -> Jira snapshot -> AI extraction -> review/edit/approve -> apply -> restart replay."""
+    start = time.perf_counter()
+
+    # LLM proposes all 4 PRD action types + 1 invalid invented key (TEST-999)
+    proposed = [
+        {
+            "evidence": "I finished the API design on TEST-10 this morning.",
+            "type": "transition",
+            "issue_key": "TEST-10",
+            "target_status": "Done",
+        },
+        {
+            "evidence": "Arya is taking over the review screen ticket TEST-11.",
+            "type": "update",
+            "issue_key": "TEST-11",
+            "assignee": "Arya",
+        },
+        {
+            "evidence": "I am stuck on TEST-12 because staging OAuth credentials are missing.",
+            "type": "flag_blocker",
+            "issue_key": "TEST-12",
+            "blocker": "Staging OAuth credentials are missing",
+        },
+        {
+            "evidence": "Nishi will build the history filter endpoint next.",
+            "type": "create",
+            "summary": "Build history filter endpoint",
+            "assignee": "Nishi",
+        },
+        {
+            "evidence": "Also check TEST-999 which is not on the board.",
+            "type": "update",
+            "issue_key": "TEST-999",
+            "summary": "Update non-existent ticket",
+        },
+    ]
+    e2e_env.install_llm({
+        MAIN_MODEL: ChatResult(content=json.dumps({"actions": proposed}), seconds=0.1, mode="json"),
+    })
+
+    # 1. Health & allowlisted projects
+    assert client.get("/health").json() == {"status": "healthy"}
+    assert client.get("/api/v1/projects").json() == ["TEST"]
+
+    # 2. Submit meeting -> 202 Accepted; background processor runs snapshot + real core/actions validation
+    submit_resp = client.post("/api/v1/meetings", json={
+        "title": "Sprint 2 Sync",
+        "meeting_date": "2026-12-03",
+        "project_key": "TEST",
+        "transcript": TRANSCRIPT,
+    })
+    assert submit_resp.status_code == 202
+    meeting_id = submit_resp.json()["meeting_id"]
+    assert meeting_id.startswith("meet_")
+
+    # Verify snapshot queried open tickets only and excluded Done (TEST-99)
+    search_calls = [args for name, args in e2e_env.transport.call_history if name == "jira_search"]
+    assert len(search_calls) == 1
+    assert "statusCategory != Done" in search_calls[0]["jql"]
+    assert search_calls[0]["fields"] == "key,summary,status,assignee"
+    system_prompt = e2e_env.llm_calls[0][2][0]["content"]
+    assert "TEST-10" in system_prompt and "TEST-99" not in system_prompt
+
+    # 3. Poll meeting detail -> 4 valid pending actions, 1 rejected problem, no transcript leak
+    meeting_data = detail(client, meeting_id)
+    assert meeting_data["status"] == "ready"
+    assert meeting_data["model"] == MAIN_MODEL
+    assert "transcript" not in meeting_data
+    assert len(meeting_data["actions"]) == 4
+    assert len(meeting_data["problems"]) == 1
+    assert "TEST-999" in meeting_data["problems"][0]["reason"]
+
+    by_type = {a["type"]: a for a in meeting_data["actions"]}
+    assert by_type["create"]["assignee"] == "Nishi Kasat"  # resolved first name -> full roster name
+
+    # 4. Review flow: approve, reject, and verify PRD §13 approval reset on edit
+    # Approve 'create', then edit summary -> state must reset from approved -> pending
+    assert client.post(f"/api/v1/actions/{by_type['create']['id']}/approve").status_code == 200
+    edit_resp = client.patch(
+        f"/api/v1/actions/{by_type['create']['id']}",
+        json={"summary": "Add history filtering endpoint"},
+    )
+    assert edit_resp.status_code == 200
+    assert edit_resp.json()["action"]["state"] == "pending"
+
+    # Re-approve 'create', approve 'transition' and 'update'; reject 'flag_blocker'
+    for key in ("create", "transition", "update"):
+        r = client.post(f"/api/v1/actions/{by_type[key]['id']}/approve")
+        assert r.status_code == 200
+        assert r.json()["action"]["state"] == "approved"
+
+    rej = client.post(f"/api/v1/actions/{by_type['flag_blocker']['id']}/reject")
+    assert rej.status_code == 200
+    assert rej.json()["action"]["state"] == "rejected"
+
+    # 5. Apply approved actions -> only 3 approved actions execute; rejected flag_blocker is NOT sent
+    apply_resp = client.post(f"/api/v1/meetings/{meeting_id}/apply")
+    assert apply_resp.status_code == 200
+    apply_body = apply_resp.json()
+    assert apply_body["total_approved"] == 3
+    assert apply_body["applied_count"] == 3
+    assert apply_body["failed_count"] == 0
+    assert all(item["verified_readback"] is True for item in apply_body["results"])
+
+    # Verify Jira state mutations in mock transport
+    assert e2e_env.transport.issues["TEST-10"]["status"]["name"] == "Done"
+    assert e2e_env.transport.issues["TEST-11"]["assignee"] == "712020:arya-account-id"
+    assert e2e_env.transport.issues["TEST-12"]["labels"] == []  # rejected blocker never reached Jira
+    created_item = next(r for r in apply_body["results"] if r["action_type"] == "create")
+    created_key = created_item["jira_key"]
+    assert created_key.startswith("TEST-")
+    assert e2e_env.transport.issues[created_key]["summary"] == "Add history filtering endpoint"
+    assert e2e_env.transport.issues[created_key]["assignee"] == "712020:nishi-account-id"
+
+    # 6. Simulate server restart and replay POST /apply -> 0 extra Jira MCP calls
+    calls_before_replay = len(e2e_env.transport.call_history)
+    e2e_env.rebuild_service_for_restart()
+    replay_resp = client.post(f"/api/v1/meetings/{meeting_id}/apply")
+    assert replay_resp.status_code == 200
+    assert replay_resp.json()["results"] == apply_body["results"]
+    assert len(e2e_env.transport.call_history) == calls_before_replay
+
+    # 7. History & final detail reflect 'applied' status and all stored results
+    final_detail = detail(client, meeting_id)
+    assert final_detail["status"] == "applied"
+    assert len(final_detail["results"]) == 3
+    history = client.get("/api/v1/meetings").json()
+    assert history[0]["id"] == meeting_id
+    assert history[0]["status"] == "applied"
+
+    elapsed = time.perf_counter() - start
+    assert elapsed < 5.0
+
+
+def test_full_backend_e2e_model_fallback_and_partial_apply_failure(e2e_env):
+    """End-to-end: main LLM fails (429) -> backup succeeds -> partial Jira failure isolates failed action."""
+    proposed = [
+        {
+            "evidence": "I finished the API design on TEST-10 this morning.",
+            "type": "transition",
+            "issue_key": "TEST-10",
+            "target_status": "In Progress",
+        },
+        {
+            "evidence": "Nishi will build the history filter endpoint next.",
+            "type": "create",
+            "summary": "Build history filter endpoint",
+            "assignee": "Nishi",
+        },
+    ]
+    e2e_env.install_llm({
+        MAIN_MODEL: LLMError("groq HTTP 429: rate limit", status=429),
+        BACKUP_MODEL: ChatResult(content=json.dumps({"actions": proposed}), seconds=0.1, mode="strict"),
+    })
+
+    meeting_id = client.post("/api/v1/meetings", json={
+        "title": "Fallback and Resilience Test",
+        "meeting_date": "2026-12-03",
+        "project_key": "TEST",
+        "transcript": TRANSCRIPT,
+    }).json()["meeting_id"]
+
+    meeting_data = detail(client, meeting_id)
+    assert meeting_data["status"] == "ready"
+    assert meeting_data["model"] == BACKUP_MODEL
+
+    by_type = {a["type"]: a for a in meeting_data["actions"]}
+    for action in by_type.values():
+        assert client.post(f"/api/v1/actions/{action['id']}/approve").status_code == 200
+
+    # Simulate Jira create failure while transition succeeds
+    e2e_env.transport.fail_create = True
+    apply_resp = client.post(f"/api/v1/meetings/{meeting_id}/apply")
+    assert apply_resp.status_code == 200
+    body = apply_resp.json()
+    assert body["applied_count"] == 1
+    assert body["failed_count"] == 1
+
+    res_by_type = {r["action_type"]: r for r in body["results"]}
+    assert res_by_type["transition"]["outcome"] == "success"
+    assert res_by_type["create"]["outcome"] == "failed"
+    assert res_by_type["create"]["safe_error_code"]
+
+    refreshed = detail(client, meeting_id)
+    states = {a["type"]: a["state"] for a in refreshed["actions"]}
+    assert states == {"transition": "applied", "create": "failed"}
+
+
+def test_full_backend_e2e_allowlist_guard_and_restart_edit_survival(e2e_env):
+    """End-to-end: disallowed project 'PM' blocked before DB/Jira; edits survive simulated restart."""
+    # 1. Graded project PM must be refused cleanly with unified error format
+    blocked = client.post("/api/v1/meetings", json={
+        "title": "Graded Project Attempt",
+        "meeting_date": "2026-12-03",
+        "project_key": "PM",
+        "transcript": TRANSCRIPT,
+    })
+    assert blocked.status_code == 400
+    err = blocked.json()["error"]
+    assert err["code"] == "BAD_REQUEST"
+    assert err["request_id"]
+    assert blocked.headers["X-Request-ID"] == err["request_id"]
+    assert client.get("/api/v1/meetings").json() == []
+    assert e2e_env.transport.call_history == []
+
+    # 2. Submit valid TEST meeting, clear in-memory snapshot (simulate restart), edit action cleanly
+    e2e_env.install_llm({
+        MAIN_MODEL: ChatResult(content=json.dumps({
+            "actions": [{
+                "evidence": "I finished the API design on TEST-10 this morning.",
+                "type": "transition",
+                "issue_key": "TEST-10",
+                "target_status": "In Progress",
+            }]
+        }), seconds=0.1, mode="json"),
+    })
+    meeting_id = client.post("/api/v1/meetings", json={
+        "title": "Restart Edit Survival",
+        "meeting_date": "2026-12-03",
+        "project_key": "TEST",
+        "transcript": TRANSCRIPT,
+    }).json()["meeting_id"]
+    action_id = detail(client, meeting_id)["actions"][0]["id"]
+
+    # Wipe in-memory snapshot cache; edit should re-fetch from Jira snapshot and persist to SQLite
+    store._snapshots.clear()
+    edit_resp = client.patch(
+        f"/api/v1/actions/{action_id}",
+        json={"issue_key": "TEST-11", "target_status": "In Review"},
+    )
+    assert edit_resp.status_code == 200
+    assert edit_resp.json()["action"]["issue_key"] == "TEST-11"
+    assert edit_resp.json()["action"]["target_status"] == "In Review"
+    assert store.get_db().get_action(action_id).issue_key == "TEST-11"

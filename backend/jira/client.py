@@ -29,6 +29,7 @@ ENABLED_JIRA_TOOLS: List[str] = [
 ]
 
 MAX_TOOL_RESULT_CHARS: int = 4000
+MAX_SEARCH_RESULT_CHARS: int = 100_000
 
 
 @dataclass
@@ -152,8 +153,11 @@ class JiraMcpClient:
                 if text:
                     output_parts.append(text)
 
-            combined_text = "\n".join(output_parts)[:MAX_TOOL_RESULT_CHARS]
-            parsed_data = parse_json_safely(combined_text)
+            full_text = "\n".join(output_parts)
+            max_chars = MAX_SEARCH_RESULT_CHARS if tool_name == "jira_search" else MAX_TOOL_RESULT_CHARS
+            combined_text = full_text[:max_chars]
+            # Parse JSON before truncation on valid responses so large payloads are not corrupted.
+            parsed_data = parse_json_safely(combined_text if is_error else full_text)
 
             return McpToolResult(
                 tool_name=tool_name,

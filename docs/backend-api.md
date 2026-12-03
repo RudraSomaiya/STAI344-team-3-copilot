@@ -85,6 +85,4 @@ python -m backend.verify_ai --jira # also reads open tickets from Jira
 
 - The list of open tickets a meeting was analysed against is kept in memory. After a restart it is
   read from Jira again the first time an action of that meeting is edited.
-- `backend/jira/client.py` cuts tool output at 4000 characters, so a project with many open tickets
-  can fail to load, or load as empty.
 - An action rejected by the checks cannot be edited and approved afterwards.
