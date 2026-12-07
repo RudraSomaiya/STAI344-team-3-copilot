@@ -175,32 +175,34 @@ class JiraFieldMapper:
         project_key = self.extract_project_from_key(issue_key)
         self.config.assert_project_allowed(project_key)
 
-        update_args: Dict[str, Any] = {"issue_key": issue_key}
+        fields: Dict[str, Any] = {}
         expected: Dict[str, Any] = {"issue_key": issue_key}
 
         summary = action_dict.get("summary")
         if summary is not None and str(summary).strip():
             clean_sum = str(summary).strip()
-            update_args["summary"] = clean_sum
+            fields["summary"] = clean_sum
             expected["summary"] = clean_sum
 
         description = action_dict.get("description")
         if description is not None and str(description).strip():
             clean_desc = str(description).strip()
-            update_args["description"] = clean_desc
+            fields["description"] = clean_desc
             expected["description"] = clean_desc
 
         if "assignee" in action_dict and action_dict["assignee"] is not None:
             account_id = self.resolve_assignee(action_dict["assignee"])
             if account_id:
-                update_args["assignee"] = account_id
+                fields["assignee"] = account_id
                 expected["assignee"] = account_id
 
-        # Must have at least one field to update besides issue_key
-        if len(update_args) == 1:
+        # Must have at least one field to update
+        if not fields:
             raise FieldMappingError(
                 f"Update action for {issue_key} specifies no changed fields (summary, description, or assignee)."
             )
+
+        update_args: Dict[str, Any] = {"issue_key": issue_key, "fields": fields}
 
         return ActionMappingPlan(
             action_type="update",
@@ -272,7 +274,7 @@ class JiraFieldMapper:
                 ),
                 MappedToolCall(
                     tool_name="jira_update_issue",
-                    arguments={"issue_key": issue_key, "labels": ["blocked"]},
+                    arguments={"issue_key": issue_key, "fields": {"labels": ["blocked"]}},
                 ),
             ],
             verification_type="blocker",

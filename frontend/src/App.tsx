@@ -5,9 +5,9 @@ import { AppShell } from './components/AppShell';
 import { HomePage } from './pages/HomePage';
 import { NewAnalysisPage } from './pages/NewAnalysisPage';
 import { ReviewPage } from './pages/ReviewPage';
+import { ResultsPage } from './pages/ResultsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { PagePlaceholder } from './components/PagePlaceholder';
 
 const App: React.FC = () => {
   return (
@@ -19,21 +19,9 @@ const App: React.FC = () => {
             <Route index element={<HomePage />} />
             <Route path="analysis/new" element={<NewAnalysisPage />} />
 
-            {/* PM-128: Review Page */}
+            {/* Week 2 Pages */}
             <Route path="analysis/:id/review" element={<ReviewPage />} />
-
-            {/* Future week placeholders */}
-            <Route
-              path="analysis/:id/results"
-              element={
-                <PagePlaceholder
-                  title="Sync Results"
-                  subtitle="Detailed summary of committed changes and actions synced to Jira."
-                  badge="Results Workflow"
-                />
-              }
-            />
-            {/* PM-130: History and Settings Pages */}
+            <Route path="analysis/:id/results" element={<ResultsPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

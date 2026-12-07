@@ -32,6 +32,7 @@ class MockMcpTransport:
         self.fail_comment: bool = False
         self.fail_readback: bool = False
         self.mismatch_readback: bool = False
+        self.fields_as_string: bool = False
         self.simulate_timeout: bool = False
         self.simulate_timeout_once: bool = False
         self.timeout_tool_name: Optional[str] = None
@@ -122,6 +123,17 @@ class MockMcpTransport:
                     is_error=True,
                 )
 
+            allowed_update_args = {"issue_key", "fields", "additional_fields", "components", "attachments"}
+            extra_args = sorted(set(arguments) - allowed_update_args)
+            if extra_args:
+                return CallToolResult(
+                    content=[TextContent(
+                        type="text",
+                        text=f"1 validation error for call[update_issue]\n{extra_args[0]}\n  Unexpected keyword argument",
+                    )],
+                    is_error=True,
+                )
+
             key = arguments.get("issue_key", "")
             issue = self.issues.get(key)
             if not issue:
@@ -130,16 +142,21 @@ class MockMcpTransport:
                     is_error=True,
                 )
 
-            if "summary" in arguments:
-                issue["summary"] = arguments["summary"]
-            if "description" in arguments:
-                issue["description"] = arguments["description"]
-            if "assignee" in arguments:
-                issue["assignee"] = arguments["assignee"]
-            if "labels" in arguments:
-                current_labels = set(issue.get("labels", []))
-                current_labels.update(arguments["labels"])
-                issue["labels"] = list(current_labels)
+            raw_fields = arguments.get("fields", {})
+            if self.fields_as_string and not isinstance(raw_fields, str):
+                return CallToolResult(
+                    content=[TextContent(type="text", text="1 validation error for call[update_issue]\nfields\n  Input should be a valid string")],
+                    is_error=True,
+                )
+            if not self.fields_as_string and isinstance(raw_fields, str):
+                return CallToolResult(
+                    content=[TextContent(type="text", text="1 validation error for call[update_issue]\nfields\n  Input should be a valid dictionary")],
+                    is_error=True,
+                )
+
+            fields = json.loads(raw_fields) if isinstance(raw_fields, str) else dict(raw_fields)
+            # Jira replaces updated fields directly (including the full labels list)
+            issue.update(fields)
 
             return CallToolResult(
                 content=[TextContent(type="text", text=json.dumps({"key": key, "updated": True}))],

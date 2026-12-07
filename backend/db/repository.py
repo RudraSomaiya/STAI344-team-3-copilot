@@ -13,12 +13,23 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from backend.db.connection import get_db_connection, init_db
-from backend.db.models import ActionRecord, MeetingRecord, ResultRecord
+from backend.db.crypto import decrypt_tokens, encrypt_tokens
+from backend.db.models import (
+    ActionRecord,
+    IntegrationRecord,
+    MeetingRecord,
+    ProjectTeamsChannelRecord,
+    ResultRecord,
+    TeamsPostRecord,
+)
 
 VALID_MEETING_STATUSES = {"processing", "ready", "applied", "failed"}
+VALID_MEETING_TYPES = {"standup", "sprint_planning", "sprint_review", "retrospective", "other"}
+VALID_MEETING_SOURCES = {"wispr_flow", "manual"}
 VALID_ACTION_TYPES = {"create", "update", "transition", "flag_blocker"}
 VALID_ACTION_STATES = {"pending", "approved", "rejected", "applied", "failed"}
 VALID_TARGET_STATUSES = {"To Do", "In Progress", "In Review", "Done"}
+VALID_INTEGRATION_SERVICES = {"wispr_flow", "microsoft"}
 
 
 def _utcnow_iso() -> str:
@@ -47,27 +58,62 @@ class DarnDatabase:
         model: Optional[str] = None,
         error: Optional[str] = None,
         meeting_id: Optional[str] = None,
+        meeting_type: str = "other",
+        source: str = "manual",
+        source_note_id: Optional[str] = None,
     ) -> MeetingRecord:
         """Create a new meeting record."""
         if status not in VALID_MEETING_STATUSES:
             raise ValueError(f"Invalid meeting status '{status}'. Must be one of {VALID_MEETING_STATUSES}.")
+        clean_type = (meeting_type or "other").strip().lower()
+        if clean_type not in VALID_MEETING_TYPES:
+            raise ValueError(f"Invalid meeting_type '{meeting_type}'. Must be one of {VALID_MEETING_TYPES}.")
+        clean_source = (source or "manual").strip().lower()
+        if clean_source not in VALID_MEETING_SOURCES:
+            raise ValueError(f"Invalid meeting source '{source}'. Must be one of {VALID_MEETING_SOURCES}.")
 
         mid = (meeting_id or f"meet_{uuid.uuid4().hex[:12]}").strip()
         created_at = _utcnow_iso()
+        note_id = source_note_id.strip() if source_note_id and source_note_id.strip() else None
 
         with get_db_connection(self.db_path) as conn:
             conn.execute(
                 """
-                INSERT INTO meetings (id, title, meeting_date, project_key, transcript, status, model, created_at, error)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO meetings (
+                    id, title, meeting_type, meeting_date, project_key,
+                    transcript, source, source_note_id, status, model, created_at, error
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (mid, title.strip(), meeting_date.strip(), project_key.strip().upper(), transcript, status, model, created_at, error),
+                (
+                    mid, title.strip(), clean_type, meeting_date.strip(),
+                    project_key.strip().upper(), transcript, clean_source, note_id,
+                    status, model, created_at, error,
+                ),
             )
 
         meeting = self.get_meeting(mid)
         if meeting is None:
             raise RuntimeError(f"Failed to retrieve created meeting {mid}")
         return meeting
+
+    def find_meeting_by_source_note_id(self, source_note_id: str) -> Optional[MeetingRecord]:
+        """Return the most recent meeting imported from a given Wispr Flow note ID."""
+        clean_note_id = (source_note_id or "").strip()
+        if not clean_note_id:
+            return None
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute(
+                """
+                SELECT * FROM meetings
+                WHERE source_note_id = ?
+                ORDER BY created_at DESC, rowid DESC
+                LIMIT 1
+                """,
+                (clean_note_id,),
+            )
+            row = cursor.fetchone()
+            return MeetingRecord.from_row(row) if row is not None else None
 
     def get_meeting(self, meeting_id: str) -> Optional[MeetingRecord]:
         """Fetch a single meeting by its ID."""
@@ -384,3 +430,190 @@ class DarnDatabase:
                 (meeting_id.strip(),),
             )
             return [ResultRecord.from_row(row) for row in cursor.fetchall()]
+
+    # -------------------------------------------------------------------------
+    # Microsoft Teams Posts (PRD v1.1 §9.5 & §11.2)
+    # -------------------------------------------------------------------------
+
+    def save_teams_post(
+        self,
+        meeting_id: str,
+        team_id: str,
+        channel_id: str,
+        message_id: Optional[str] = None,
+        web_url: Optional[str] = None,
+        posted_by: Optional[str] = None,
+        safe_error_code: Optional[str] = None,
+        details: Optional[Union[str, Dict[str, Any]]] = None,
+        posted_at: Optional[str] = None,
+        post_id: Optional[str] = None,
+    ) -> TeamsPostRecord:
+        """Persist or update a Microsoft Teams post record (unique per meeting + channel)."""
+        pid = (post_id or f"tpost_{uuid.uuid4().hex[:12]}").strip()
+        ts = posted_at or _utcnow_iso()
+        details_str = json.dumps(details) if isinstance(details, dict) else details
+
+        with get_db_connection(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO teams_posts (
+                    id, meeting_id, team_id, channel_id, message_id,
+                    web_url, posted_by, posted_at, safe_error_code, details
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(meeting_id, channel_id) DO UPDATE SET
+                    team_id = excluded.team_id,
+                    message_id = excluded.message_id,
+                    web_url = excluded.web_url,
+                    posted_by = excluded.posted_by,
+                    posted_at = excluded.posted_at,
+                    safe_error_code = excluded.safe_error_code,
+                    details = excluded.details
+                """,
+                (
+                    pid, meeting_id.strip(), team_id.strip(), channel_id.strip(),
+                    message_id, web_url, posted_by, ts, safe_error_code, details_str,
+                ),
+            )
+
+        rec = self.get_teams_post(meeting_id, channel_id)
+        if rec is None:
+            raise RuntimeError(f"Failed to retrieve saved Teams post for {meeting_id}/{channel_id}")
+        return rec
+
+    def get_teams_post(self, meeting_id: str, channel_id: str) -> Optional[TeamsPostRecord]:
+        """Fetch an existing Teams post record for a given meeting and channel."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute(
+                "SELECT * FROM teams_posts WHERE meeting_id = ? AND channel_id = ?",
+                (meeting_id.strip(), channel_id.strip()),
+            )
+            row = cursor.fetchone()
+            return TeamsPostRecord.from_row(row) if row is not None else None
+
+    def list_teams_posts_for_meeting(self, meeting_id: str) -> List[TeamsPostRecord]:
+        """List all Teams post records for a given meeting ordered chronologically."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute(
+                "SELECT * FROM teams_posts WHERE meeting_id = ? ORDER BY posted_at ASC, rowid ASC",
+                (meeting_id.strip(),),
+            )
+            return [TeamsPostRecord.from_row(r) for r in cursor.fetchall()]
+
+    # -------------------------------------------------------------------------
+    # Integrations & Encrypted OAuth Tokens (PRD v1.1 §9.5 & §12)
+    # -------------------------------------------------------------------------
+
+    def save_integration_connection(
+        self,
+        service: str,
+        connected_account: Optional[str],
+        tokens: Dict[str, Any],
+        expires_at: Optional[str] = None,
+    ) -> IntegrationRecord:
+        """Encrypt and persist connection details and OAuth tokens for Wispr Flow or Microsoft."""
+        clean_service = service.strip().lower()
+        if clean_service not in VALID_INTEGRATION_SERVICES:
+            raise ValueError(f"Invalid service '{service}'. Must be one of {VALID_INTEGRATION_SERVICES}.")
+
+        ciphertext = encrypt_tokens(tokens, db_path=self.db_path)
+        updated_ts = _utcnow_iso()
+
+        with get_db_connection(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO integrations (service, connected_account, encrypted_tokens, expires_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(service) DO UPDATE SET
+                    connected_account = excluded.connected_account,
+                    encrypted_tokens = excluded.encrypted_tokens,
+                    expires_at = excluded.expires_at,
+                    updated_at = excluded.updated_at
+                """,
+                (clean_service, connected_account, ciphertext, expires_at, updated_ts),
+            )
+
+        rec = self.get_integration(clean_service)
+        if rec is None:
+            raise RuntimeError(f"Failed to retrieve saved integration '{clean_service}'")
+        return rec
+
+    def get_integration(self, service: str) -> Optional[IntegrationRecord]:
+        """Fetch integration metadata record for 'wispr_flow' or 'microsoft'."""
+        clean_service = service.strip().lower()
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute("SELECT * FROM integrations WHERE service = ?", (clean_service,))
+            row = cursor.fetchone()
+            return IntegrationRecord.from_row(row) if row is not None else None
+
+    def get_integration_tokens(self, service: str) -> Optional[Dict[str, Any]]:
+        """Decrypt and return the stored OAuth token dictionary for a connected service."""
+        rec = self.get_integration(service)
+        if rec is None or not rec.encrypted_tokens:
+            return None
+        return decrypt_tokens(rec.encrypted_tokens, db_path=self.db_path)
+
+    def disconnect_integration(self, service: str) -> bool:
+        """Revoke and delete stored credentials for a connected integration."""
+        clean_service = service.strip().lower()
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute("DELETE FROM integrations WHERE service = ?", (clean_service,))
+            return cursor.rowcount > 0
+
+    def list_integrations(self) -> List[IntegrationRecord]:
+        """List all integration connection records."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute("SELECT * FROM integrations ORDER BY service ASC")
+            return [IntegrationRecord.from_row(r) for r in cursor.fetchall()]
+
+    # -------------------------------------------------------------------------
+    # Project Default Teams Channels (PRD v1.1 §9.3 & §9.5)
+    # -------------------------------------------------------------------------
+
+    def set_project_teams_channel(
+        self,
+        project_key: str,
+        team_id: str,
+        channel_id: str,
+        team_name: Optional[str] = None,
+        channel_name: Optional[str] = None,
+    ) -> ProjectTeamsChannelRecord:
+        """Save or update the default Teams team and channel for a Jira project."""
+        clean_key = project_key.strip().upper()
+        updated_ts = _utcnow_iso()
+
+        with get_db_connection(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO project_teams_channels (project_key, team_id, team_name, channel_id, channel_name, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(project_key) DO UPDATE SET
+                    team_id = excluded.team_id,
+                    team_name = excluded.team_name,
+                    channel_id = excluded.channel_id,
+                    channel_name = excluded.channel_name,
+                    updated_at = excluded.updated_at
+                """,
+                (clean_key, team_id.strip(), team_name, channel_id.strip(), channel_name, updated_ts),
+            )
+
+        rec = self.get_project_teams_channel(clean_key)
+        if rec is None:
+            raise RuntimeError(f"Failed to retrieve default Teams channel for project {clean_key}")
+        return rec
+
+    def get_project_teams_channel(self, project_key: str) -> Optional[ProjectTeamsChannelRecord]:
+        """Fetch the default Teams team/channel saved for a Jira project."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute(
+                "SELECT * FROM project_teams_channels WHERE project_key = ?",
+                (project_key.strip().upper(),),
+            )
+            row = cursor.fetchone()
+            return ProjectTeamsChannelRecord.from_row(row) if row is not None else None
+
+    def list_project_teams_channels(self) -> List[ProjectTeamsChannelRecord]:
+        """List all configured project default Teams channels."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute("SELECT * FROM project_teams_channels ORDER BY project_key ASC")
+            return [ProjectTeamsChannelRecord.from_row(r) for r in cursor.fetchall()]

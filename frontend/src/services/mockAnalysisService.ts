@@ -177,6 +177,67 @@ const INITIAL_ANALYSIS_DETAILS: Record<string, AnalysisDetail> = {
   },
 };
 
+const INITIAL_EXECUTION_RESULTS: Record<string, ExecutionResult> = {
+  'frontend-review-meeting': {
+    analysisId: 'frontend-review-meeting',
+    meetingTitle: 'Frontend Review Meeting',
+    meetingDate: 'May 12, 2025',
+    projectKey: 'DES',
+    projectName: 'Design Systems',
+    overallStatus: 'partial_success',
+    overallStatusLabel: 'Partial Success (3 of 4)',
+    successfulCount: 3,
+    failedCount: 1,
+    totalExecuted: 4,
+    executedAt: 'May 12, 2025, 11:18 AM',
+    outcomes: [
+      {
+        actionId: 'fr-1',
+        actionType: 'transition_issue',
+        summary: 'Dark theme review screen tokens',
+        outcome: 'success',
+        jiraIssueKey: 'DES-208 (Mock)',
+        verificationStatus: 'Verified (Mock Read-Back)',
+        verificationDetail: 'Mock read-back confirmed status transitioned from In Progress to In Review.',
+        detailText: 'In Progress → In Review',
+      },
+      {
+        actionId: 'fr-2',
+        actionType: 'create_issue',
+        summary: 'Audit keyboard focus states across shell',
+        outcome: 'success',
+        jiraIssueKey: 'DES-214 (Mock)',
+        verificationStatus: 'Verified (Mock Read-Back)',
+        verificationDetail: 'Mock read-back confirmed new Task created and assigned to Nishi Kasat.',
+        detailText: 'New Task • Assignee: Nishi Kasat',
+      },
+      {
+        actionId: 'fr-3',
+        actionType: 'update_issue',
+        summary: 'Build the review screen',
+        outcome: 'success',
+        jiraIssueKey: 'PM-56 (Mock)',
+        verificationStatus: 'Verified (Mock Read-Back)',
+        verificationDetail: 'Mock read-back confirmed assignee updated to Nishi Kasat.',
+        detailText: 'Assignee: Unassigned → Nishi Kasat',
+      },
+      {
+        actionId: 'fr-4',
+        actionType: 'flag_blocker',
+        summary: 'Finalize AI layer response format',
+        outcome: 'failed',
+        jiraIssueKey: 'PM-58 (Mock)',
+        verificationStatus: 'Not Applied',
+        verificationDetail: 'Issue PM-58 remains unchanged in its prior state.',
+        failureReason:
+          'Mock execution rejected: The current mock role lacks permission to flag impediments on PM-58.',
+        recommendation: 'Request project admin permissions or flag the blocker manually in Jira.',
+        detailText: 'Flag blocker: Waiting for final JSON schema approval',
+      },
+    ],
+  },
+};
+
 export const SAMPLE_TRANSCRIPT = `Sprint 24 Daily Standup - 05/12/2025
 
 - Maya Lin: Finished OAuth token refresh fix (CORE-412). Needs QA verification before Friday release.
@@ -195,6 +256,15 @@ class MockAnalysisService {
         ...detail,
         actions: detail.actions.map((a) => ({ ...a })),
         droppedActions: detail.droppedActions.map((d) => ({ ...d })),
+      },
+    ]),
+  );
+  private results: Record<string, ExecutionResult> = Object.fromEntries(
+    Object.entries(INITIAL_EXECUTION_RESULTS).map(([k, res]) => [
+      k,
+      {
+        ...res,
+        outcomes: res.outcomes.map((o) => ({ ...o })),
       },
     ]),
   );
@@ -441,7 +511,21 @@ class MockAnalysisService {
       }
     }
 
-    return executionResult;
+    this.results[analysisId] = executionResult;
+    return {
+      ...executionResult,
+      outcomes: executionResult.outcomes.map((o) => ({ ...o })),
+    };
+  }
+
+  async getExecutionResult(analysisId: string): Promise<ExecutionResult | null> {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const result = this.results[analysisId];
+    if (!result) return null;
+    return {
+      ...result,
+      outcomes: result.outcomes.map((o) => ({ ...o })),
+    };
   }
 
   private buildOutcomeDetailText(action: ProposedAction): string {
