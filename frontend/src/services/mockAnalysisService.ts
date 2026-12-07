@@ -79,7 +79,7 @@ export const INITIAL_MOCK_RECENT_ANALYSES: RecentAnalysis[] = [
     status: 'processing',
     statusLabel: 'Processing (64%)',
     processingPercent: 64,
-    processingNote: 'Extracting action items & dependency graph...',
+    processingNote: 'Extracting action items & schema validation...',
   },
   {
     id: 'frontend-review-meeting',
@@ -91,8 +91,8 @@ export const INITIAL_MOCK_RECENT_ANALYSES: RecentAnalysis[] = [
     transcriptLengthDesc: '22m notes',
     status: 'applied',
     statusLabel: 'Applied',
-    syncedCount: 6,
-    totalCount: 6,
+    syncedCount: 3,
+    totalCount: 4,
     resultsRoute: '/analysis/frontend-review-meeting/results',
   },
   {
@@ -105,7 +105,7 @@ export const INITIAL_MOCK_RECENT_ANALYSES: RecentAnalysis[] = [
     transcriptLengthDesc: '45m transcript',
     status: 'failed',
     statusLabel: 'Analysis Failed',
-    failureReason: 'Formatting syntax corrupted • 0 issues parsed',
+    failureReason: 'Transcript parsing error • 0 issues extracted',
   },
 ];
 
@@ -175,6 +175,121 @@ const INITIAL_ANALYSIS_DETAILS: Record<string, AnalysisDetail> = {
       },
     ],
   },
+  'frontend-review-meeting': {
+    id: 'frontend-review-meeting',
+    title: 'Frontend Review Meeting',
+    date: 'May 12, 2025',
+    projectKey: 'DES',
+    projectName: 'Design Systems',
+    status: 'applied',
+    statusLabel: 'Applied',
+    fallbackUsed: false,
+    actions: [
+      {
+        id: 'fr-1',
+        actionType: 'transition_issue',
+        issueKey: 'DES-208',
+        summary: 'Dark theme review screen tokens',
+        assignee: 'Elena Rostova',
+        fromStatus: 'In Progress',
+        toStatus: 'In Review',
+        evidence: '“Dark theme tokens are ready for design review.”',
+        reviewState: 'approved',
+      },
+      {
+        id: 'fr-2',
+        actionType: 'create_issue',
+        summary: 'Audit keyboard focus states across shell',
+        description: 'Verify focus-visible rings on sidebar and header controls.',
+        issueType: 'Task',
+        assignee: 'Nishi Kasat',
+        evidence: '“Nishi will audit keyboard focus states across the shell.”',
+        reviewState: 'approved',
+      },
+      {
+        id: 'fr-3',
+        actionType: 'update_issue',
+        issueKey: 'PM-56',
+        summary: 'Build the review screen',
+        assignee: 'Nishi Kasat',
+        previousAssignee: 'Unassigned',
+        evidence: '“Assign PM-56 to Nishi for review screen work.”',
+        reviewState: 'approved',
+      },
+      {
+        id: 'fr-4',
+        actionType: 'flag_blocker',
+        issueKey: 'PM-58',
+        summary: 'Finalize AI layer response format',
+        description: 'Waiting for final JSON schema approval',
+        assignee: 'Devon Reed',
+        evidence: '“PM-58 is blocked on schema sign-off.”',
+        reviewState: 'approved',
+      },
+    ],
+    droppedActions: [],
+  },
+};
+
+const INITIAL_EXECUTION_RESULTS: Record<string, ExecutionResult> = {
+  'frontend-review-meeting': {
+    analysisId: 'frontend-review-meeting',
+    meetingTitle: 'Frontend Review Meeting',
+    meetingDate: 'May 12, 2025',
+    projectKey: 'DES',
+    projectName: 'Design Systems',
+    overallStatus: 'partial_success',
+    overallStatusLabel: 'Partial Success (3 of 4)',
+    successfulCount: 3,
+    failedCount: 1,
+    totalExecuted: 4,
+    executedAt: 'May 12, 2025, 11:18 AM',
+    outcomes: [
+      {
+        actionId: 'fr-1',
+        actionType: 'transition_issue',
+        summary: 'Dark theme review screen tokens',
+        outcome: 'success',
+        jiraIssueKey: 'DES-208 (Mock)',
+        verificationStatus: 'Verified (Mock Read-Back)',
+        verificationDetail: 'Mock read-back confirmed status transitioned from In Progress to In Review.',
+        detailText: 'In Progress → In Review',
+      },
+      {
+        actionId: 'fr-2',
+        actionType: 'create_issue',
+        summary: 'Audit keyboard focus states across shell',
+        outcome: 'success',
+        jiraIssueKey: 'DES-214 (Mock)',
+        verificationStatus: 'Verified (Mock Read-Back)',
+        verificationDetail: 'Mock read-back confirmed new Task created and assigned to Nishi Kasat.',
+        detailText: 'New Task • Assignee: Nishi Kasat',
+      },
+      {
+        actionId: 'fr-3',
+        actionType: 'update_issue',
+        summary: 'Build the review screen',
+        outcome: 'success',
+        jiraIssueKey: 'PM-56 (Mock)',
+        verificationStatus: 'Verified (Mock Read-Back)',
+        verificationDetail: 'Mock read-back confirmed assignee updated to Nishi Kasat.',
+        detailText: 'Assignee: Unassigned → Nishi Kasat',
+      },
+      {
+        actionId: 'fr-4',
+        actionType: 'flag_blocker',
+        summary: 'Finalize AI layer response format',
+        outcome: 'failed',
+        jiraIssueKey: 'PM-58 (Mock)',
+        verificationStatus: 'Not Applied',
+        verificationDetail: 'Issue PM-58 remains unchanged in its prior state.',
+        failureReason:
+          'Mock execution rejected: The current mock role lacks permission to flag impediments on PM-58.',
+        recommendation: 'Request project admin permissions or flag the blocker manually in Jira.',
+        detailText: 'Flag blocker: Waiting for final JSON schema approval',
+      },
+    ],
+  },
 };
 
 export const SAMPLE_TRANSCRIPT = `Sprint 24 Daily Standup - 05/12/2025
@@ -186,18 +301,107 @@ export const SAMPLE_TRANSCRIPT = `Sprint 24 Daily Standup - 05/12/2025
 
 export type MockViewVariant = 'default' | 'loading' | 'empty' | 'error';
 
+const PERSISTENCE_KEY = 'jira_copilot_mock_workflow_v1';
+
+interface PersistedMockState {
+  items: RecentAnalysis[];
+  details: Record<string, Omit<AnalysisDetail, 'actions'> & {
+    actions: Array<Omit<ProposedAction, 'evidence'>>;
+  }>;
+  results: Record<string, ExecutionResult>;
+}
+
+const DEFAULT_PRIVACY_EVIDENCE =
+  'Transcript evidence is kept in memory only and not persisted in localStorage.';
+
 class MockAnalysisService {
-  private items: RecentAnalysis[] = [...INITIAL_MOCK_RECENT_ANALYSES];
-  private details: Record<string, AnalysisDetail> = Object.fromEntries(
-    Object.entries(INITIAL_ANALYSIS_DETAILS).map(([k, detail]) => [
-      k,
-      {
-        ...detail,
-        actions: detail.actions.map((a) => ({ ...a })),
-        droppedActions: detail.droppedActions.map((d) => ({ ...d })),
-      },
-    ]),
-  );
+  private items: RecentAnalysis[] = [];
+  private details: Record<string, AnalysisDetail> = {};
+  private results: Record<string, ExecutionResult> = {};
+
+  constructor() {
+    this.hydrate();
+  }
+
+  private hydrate(): void {
+    // Deep-clone built-in seeds first
+    this.items = INITIAL_MOCK_RECENT_ANALYSES.map((item) => ({ ...item }));
+    this.details = Object.fromEntries(
+      Object.entries(INITIAL_ANALYSIS_DETAILS).map(([k, detail]) => [
+        k,
+        {
+          ...detail,
+          actions: detail.actions.map((a) => ({ ...a })),
+          droppedActions: detail.droppedActions.map((d) => ({ ...d })),
+        },
+      ]),
+    );
+    this.results = Object.fromEntries(
+      Object.entries(INITIAL_EXECUTION_RESULTS).map(([k, res]) => [
+        k,
+        {
+          ...res,
+          outcomes: res.outcomes.map((o) => ({ ...o })),
+        },
+      ]),
+    );
+
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(PERSISTENCE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<PersistedMockState>;
+      if (Array.isArray(parsed.items)) {
+        this.items = parsed.items;
+      }
+      if (parsed.details && typeof parsed.details === 'object') {
+        for (const [id, persistedDetail] of Object.entries(parsed.details)) {
+          const seedDetail = INITIAL_ANALYSIS_DETAILS[id];
+          this.details[id] = {
+            ...persistedDetail,
+            actions: persistedDetail.actions.map((a) => {
+              const seedAction = seedDetail?.actions.find((sa) => sa.id === a.id);
+              return {
+                ...a,
+                evidence: seedAction?.evidence ?? DEFAULT_PRIVACY_EVIDENCE,
+              };
+            }),
+          };
+        }
+      }
+      if (parsed.results && typeof parsed.results === 'object') {
+        this.results = { ...this.results, ...parsed.results };
+      }
+    } catch {
+      // Ignore malformed persisted mock state
+    }
+  }
+
+  private persist(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      // Strip raw transcript evidence before writing to localStorage
+      const sanitizedDetails: PersistedMockState['details'] = {};
+      for (const [id, detail] of Object.entries(this.details)) {
+        sanitizedDetails[id] = {
+          ...detail,
+          actions: detail.actions.map((action) => {
+            const { evidence: _omitted, ...rest } = action;
+            void _omitted;
+            return rest;
+          }),
+        };
+      }
+      const payload: PersistedMockState = {
+        items: this.items,
+        details: sanitizedDetails,
+        results: this.results,
+      };
+      localStorage.setItem(PERSISTENCE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
 
   async getRecentAnalyses(variant: MockViewVariant = 'default'): Promise<RecentAnalysis[]> {
     if (variant === 'loading') {
@@ -208,7 +412,7 @@ class MockAnalysisService {
 
     if (variant === 'error') {
       await new Promise((resolve) => setTimeout(resolve, 300));
-      throw new Error('Mock Service Error: Unable to fetch recent analyses from mock store.');
+      throw new Error('Mock Service Error: Unable to fetch analyses from mock store.');
     }
 
     if (variant === 'empty') {
@@ -217,7 +421,7 @@ class MockAnalysisService {
     }
 
     await new Promise((resolve) => setTimeout(resolve, 150));
-    return [...this.items];
+    return this.items.map((item) => ({ ...item }));
   }
 
   async getAnalysisById(id: string): Promise<AnalysisDetail | null> {
@@ -259,6 +463,7 @@ class MockAnalysisService {
       throw new Error('Proposed action not found.');
     }
     action.reviewState = reviewState;
+    this.persist();
     return {
       ...detail,
       actions: detail.actions.map((a) => ({ ...a })),
@@ -303,6 +508,7 @@ class MockAnalysisService {
       action.reviewState = 'pending';
     }
 
+    this.persist();
     return {
       ...detail,
       actions: detail.actions.map((a) => ({ ...a })),
@@ -421,6 +627,9 @@ class MockAnalysisService {
       outcomes,
     };
 
+    this.results[analysisId] = executionResult;
+
+    // Update detail & summary item status
     detail.status = successfulCount > 0 ? 'applied' : 'failed';
     detail.statusLabel = successfulCount > 0 ? 'Applied' : 'Execution Failed';
 
@@ -437,7 +646,11 @@ class MockAnalysisService {
       }
     }
 
-    return executionResult;
+    this.persist();
+    return {
+      ...executionResult,
+      outcomes: executionResult.outcomes.map((o) => ({ ...o })),
+    };
   }
 
   private buildOutcomeDetailText(action: ProposedAction): string {
@@ -481,6 +694,18 @@ class MockAnalysisService {
     target.reviewRoute = `/analysis/${target.id}/review`;
     delete target.failureReason;
 
+    if (!this.details[target.id]) {
+      this.details[target.id] = this.createGeneratedDetail(
+        target.id,
+        target.title,
+        target.date,
+        target.projectKey,
+        target.projectName,
+        false,
+      );
+    }
+
+    this.persist();
     return { ...target };
   }
 
@@ -508,7 +733,7 @@ class MockAnalysisService {
       );
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     if (simulateFailure) {
       throw new Error(
@@ -520,49 +745,63 @@ class MockAnalysisService {
       data.meetingTitle
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '') || `analysis-${Date.now()}`;
-    const slug = this.details[baseSlug]
+        .replace(/(^-|-$)/g, '') || 'analysis';
+    const uniqueSlug = this.details[baseSlug]
       ? `${baseSlug}-${Date.now().toString().slice(-4)}`
       : baseSlug;
 
     const projectName =
       MOCK_JIRA_PROJECTS.find((p) => p.key === data.jiraProject)?.name ?? data.jiraProject;
 
+    const formattedDate = this.formatDateDisplay(data.meetingDate);
+    const fallbackUsed = trimmedNotes.toLowerCase().includes('fallback');
+
     const detail = this.createGeneratedDetail(
-      slug,
+      uniqueSlug,
       data.meetingTitle.trim(),
-      data.meetingDate,
+      formattedDate,
       data.jiraProject,
       projectName,
-      trimmedNotes.toLowerCase().includes('fallback'),
+      fallbackUsed,
       trimmedNotes,
     );
-    this.details[slug] = detail;
+    this.details[uniqueSlug] = detail;
 
     const newEntry: RecentAnalysis = {
-      id: slug,
+      id: uniqueSlug,
       title: data.meetingTitle.trim(),
       projectKey: data.jiraProject,
       projectName,
-      date: 'Just now',
+      date: formattedDate,
       time: 'Just now',
-      transcriptLengthDesc: `${Math.round(trimmedNotes.length / 5)} words`,
+      transcriptLengthDesc: `${Math.max(1, Math.round(trimmedNotes.split(/\s+/).length))} words`,
       status: 'ready',
       statusLabel: 'Ready for Review',
       proposalsCount: detail.actions.length,
       warningsCount: detail.droppedActions.length,
-      warningNote: `${detail.actions.length} proposals extracted`,
-      reviewRoute: `/analysis/${slug}/review`,
+      warningNote: `${detail.actions.length} proposals • ${detail.droppedActions.length} dropped by validation`,
+      reviewRoute: `/analysis/${uniqueSlug}/review`,
     };
 
     this.items = [newEntry, ...this.items];
+    this.persist();
 
     return {
-      id: slug,
+      id: uniqueSlug,
       meetingTitle: data.meetingTitle.trim(),
       jiraProject: data.jiraProject,
       createdAt: new Date().toISOString(),
     };
+  }
+
+  private formatDateDisplay(isoDate: string): string {
+    const parsed = new Date(`${isoDate}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return isoDate;
+    return parsed.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   }
 
   private createGeneratedDetail(
