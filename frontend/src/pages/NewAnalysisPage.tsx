@@ -505,19 +505,21 @@ export const NewAnalysisPage: React.FC = () => {
             </div>
 
             {/* Test Simulation Option: Failure & Retry */}
-            <div className="p-3 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-between text-xs font-mono-sm">
-              <span className="text-[var(--color-text-secondary)]">Mock Test Mode:</span>
-              <label className="flex items-center gap-2 cursor-pointer text-[var(--color-text-primary)]">
-                <input
-                  type="checkbox"
-                  checked={simulateFailure}
-                  disabled={isSubmitting}
-                  onChange={(e) => setSimulateFailure(e.target.checked)}
-                  className="rounded border-[var(--color-border-default)] accent-[var(--color-primary-accent)]"
-                />
-                <span>Simulate pipeline validation failure</span>
-              </label>
-            </div>
+            {import.meta.env.DEV && (
+              <div className="p-3 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-between text-xs font-mono-sm">
+                <span className="text-[var(--color-text-secondary)]">Mock Test Mode:</span>
+                <label className="flex items-center gap-2 cursor-pointer text-[var(--color-text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={simulateFailure}
+                    disabled={isSubmitting}
+                    onChange={(e) => setSimulateFailure(e.target.checked)}
+                    className="rounded border-[var(--color-border-default)] accent-[var(--color-primary-accent)]"
+                  />
+                  <span>Simulate pipeline validation failure</span>
+                </label>
+              </div>
+            )}
 
             {/* Processing Banner */}
             {isSubmitting && (
@@ -641,25 +643,27 @@ export const NewAnalysisPage: React.FC = () => {
           </div>
 
           {/* Quick Sample Prompt Card */}
-          <div className="bg-[var(--color-surface-container)] border border-[var(--color-border-subtle)] rounded-xl p-6 shadow-xs">
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="w-4 h-4 text-[var(--color-brand-plum)]" />
-              <span className="font-label-lg text-label-lg text-[var(--color-text-primary)] font-semibold">
-                Need a quick test?
-              </span>
+          {import.meta.env.DEV && (
+            <div className="bg-[var(--color-surface-container)] border border-[var(--color-border-subtle)] rounded-xl p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-2">
+                <Sparkles className="w-4 h-4 text-[var(--color-brand-plum)]" />
+                <span className="font-label-lg text-label-lg text-[var(--color-text-primary)] font-semibold">
+                  Need a quick test?
+                </span>
+              </div>
+              <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)] mb-4">
+                Load a realistic Sprint 24 standup transcript to preview how Jira Copilot structures issues.
+              </p>
+              <button
+                type="button"
+                onClick={handleInsertSample}
+                disabled={isSubmitting}
+                className="w-full h-9 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-lg text-label-lg font-medium shadow-xs hover:bg-[var(--color-hover)] transition-colors cursor-pointer"
+              >
+                Insert sample standup notes
+              </button>
             </div>
-            <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)] mb-4">
-              Load a realistic Sprint 24 standup transcript to preview how Jira Copilot structures issues.
-            </p>
-            <button
-              type="button"
-              onClick={handleInsertSample}
-              disabled={isSubmitting}
-              className="w-full h-9 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-lg text-label-lg font-medium shadow-xs hover:bg-[var(--color-hover)] transition-colors cursor-pointer"
-            >
-              Insert sample standup notes
-            </button>
-          </div>
+          )}
         </div>
       </div>
     </div>
