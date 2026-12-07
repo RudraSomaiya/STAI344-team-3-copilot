@@ -413,3 +413,171 @@ def test_thread_safety_and_concurrency(db: DarnDatabase):
 
     results_db = db.list_results_for_meeting(m.id)
     assert len(results_db) == 20
+
+
+# -----------------------------------------------------------------------------
+# 9. PRD v1.1 Schema Migration, Teams Posts & Encrypted Integrations (PM-135)
+# -----------------------------------------------------------------------------
+
+def test_v1_0_database_migrates_cleanly_to_v1_1(tmp_path: Path):
+    """Existing v1.0 databases without meeting_type/source/source_note_id migrate safely."""
+    import sqlite3
+
+    legacy_db = tmp_path / "legacy_v1_0.db"
+    conn = sqlite3.connect(str(legacy_db))
+    conn.executescript(
+        """
+        CREATE TABLE meetings (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            meeting_date TEXT NOT NULL,
+            project_key TEXT NOT NULL,
+            transcript TEXT NOT NULL,
+            status TEXT NOT NULL,
+            model TEXT,
+            created_at TEXT NOT NULL,
+            error TEXT
+        );
+        INSERT INTO meetings (id, title, meeting_date, project_key, transcript, status, created_at)
+        VALUES ('meet_old1', 'Legacy Standup', '2026-11-20', 'TEST', 'Old notes', 'ready', '2026-11-20T10:00:00Z');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    # Running DarnDatabase / init_db must add new columns & tables without losing existing data
+    migrated = DarnDatabase(db_path=legacy_db)
+    old_rec = migrated.get_meeting("meet_old1")
+    assert old_rec is not None
+    assert old_rec.title == "Legacy Standup"
+    assert old_rec.meeting_type == "other"
+    assert old_rec.source == "manual"
+    assert old_rec.source_note_id is None
+
+
+def test_meeting_v1_1_fields_and_duplicate_note_lookup(db: DarnDatabase):
+    """Meetings store meeting_type, source, source_note_id, and support duplicate lookup."""
+    m1 = db.create_meeting(
+        title="Wispr Standup",
+        meeting_date="2026-12-03",
+        project_key="TEST",
+        transcript="Summary from Wispr Flow",
+        meeting_type="standup",
+        source="wispr_flow",
+        source_note_id="note_abc123",
+    )
+    assert m1.meeting_type == "standup"
+    assert m1.source == "wispr_flow"
+    assert m1.source_note_id == "note_abc123"
+
+    found = db.find_meeting_by_source_note_id("note_abc123")
+    assert found is not None and found.id == m1.id
+    assert db.find_meeting_by_source_note_id("note_nonexistent") is None
+
+    with pytest.raises(ValueError, match="Invalid meeting_type"):
+        db.create_meeting("T", "2026-12-03", "TEST", "Notes", meeting_type="unknown_type")
+
+    with pytest.raises(ValueError, match="Invalid meeting source"):
+        db.create_meeting("T", "2026-12-03", "TEST", "Notes", source="zoom")
+
+
+def test_teams_posts_crud_idempotency_and_cascade(db: DarnDatabase):
+    """Teams posts enforce uniqueness per (meeting_id, channel_id), allow retry upsert, and cascade delete."""
+    m = db.create_meeting("Sprint Review", "2026-12-03", "TEST", "Notes", meeting_type="sprint_review")
+
+    # Initial failed attempt can be retried/updated on same channel
+    failed_post = db.save_teams_post(
+        meeting_id=m.id,
+        team_id="team_1",
+        channel_id="chan_mom",
+        safe_error_code="ERR_TIMEOUT",
+        details={"reason": "Graph timed out"},
+    )
+    assert failed_post.message_id is None
+    assert failed_post.safe_error_code == "ERR_TIMEOUT"
+
+    # Retry succeeds and overwrites the failed record for (meeting_id, channel_id)
+    ok_post = db.save_teams_post(
+        meeting_id=m.id,
+        team_id="team_1",
+        channel_id="chan_mom",
+        message_id="msg_999",
+        web_url="https://teams.microsoft.com/l/message/chan_mom/msg_999",
+        posted_by="nishi@university.edu",
+        safe_error_code=None,
+    )
+    assert ok_post.message_id == "msg_999"
+    assert ok_post.web_url.endswith("msg_999")
+    assert len(db.list_teams_posts_for_meeting(m.id)) == 1
+    assert db.get_teams_post(m.id, "chan_mom").message_id == "msg_999"
+
+    # Cascade delete removes teams_posts when parent meeting is deleted
+    assert db.delete_meeting(m.id) is True
+    assert db.list_teams_posts_for_meeting(m.id) == []
+
+
+def test_integrations_encrypted_tokens_survive_restart_and_disconnect(tmp_path: Path, monkeypatch):
+    """OAuth tokens are encrypted at rest in SQLite and decrypt cleanly across restarts."""
+    from backend.db.crypto import TokenEncryptionError, generate_token_key
+
+    monkeypatch.setenv("DARN_TOKEN_KEY", generate_token_key())
+    db_file = tmp_path / "encrypted.db"
+    db1 = DarnDatabase(db_path=db_file)
+
+    secret_payload = {"access_token": "super-secret-ms-access", "refresh_token": "super-secret-refresh"}
+    rec = db1.save_integration_connection(
+        service="microsoft",
+        connected_account="arya@university.edu",
+        tokens=secret_payload,
+        expires_at="2026-12-03T19:00:00Z",
+    )
+    assert rec.is_connected is True
+    assert "super-secret-ms-access" not in (rec.encrypted_tokens or "")
+    public_view = rec.to_public_dict()
+    assert "encrypted_tokens" not in public_view
+    assert public_view["connected"] is True
+
+    # Inspect raw SQLite bytes to ensure plaintext never hits disk
+    raw_bytes = db_file.read_bytes()
+    assert b"super-secret-ms-access" not in raw_bytes
+    assert b"super-secret-refresh" not in raw_bytes
+
+    # Simulated restart with a fresh DarnDatabase instance
+    db2 = DarnDatabase(db_path=db_file)
+    decrypted = db2.get_integration_tokens("microsoft")
+    assert decrypted == secret_payload
+
+    # Wrong key cannot decrypt
+    monkeypatch.setenv("DARN_TOKEN_KEY", generate_token_key())
+    with pytest.raises(TokenEncryptionError):
+        db2.get_integration_tokens("microsoft")
+
+    # Disconnect deletes credentials cleanly
+    assert db2.disconnect_integration("microsoft") is True
+    assert db2.get_integration("microsoft") is None
+    assert db2.get_integration_tokens("microsoft") is None
+
+
+def test_project_teams_channels_upsert_and_list(db: DarnDatabase):
+    """Default Teams team and channel per project save and update cleanly."""
+    saved = db.set_project_teams_channel(
+        project_key="test",
+        team_id="team_darn",
+        channel_id="chan_mom",
+        team_name="STAI344 Team 03",
+        channel_name="Minutes of Meeting",
+    )
+    assert saved.project_key == "TEST"
+    assert saved.channel_name == "Minutes of Meeting"
+
+    # Update existing project channel
+    updated = db.set_project_teams_channel(
+        project_key="TEST",
+        team_id="team_darn",
+        channel_id="chan_general",
+        team_name="STAI344 Team 03",
+        channel_name="General",
+    )
+    assert updated.channel_id == "chan_general"
+    assert db.get_project_teams_channel("TEST").channel_name == "General"
+    assert len(db.list_project_teams_channels()) == 1

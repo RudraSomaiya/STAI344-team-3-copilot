@@ -111,8 +111,8 @@ def test_map_update_success(mapper: JiraFieldMapper):
     call = plan.tool_calls[0]
     assert call.tool_name == "jira_update_issue"
     assert call.arguments["issue_key"] == "TEST-105"
-    assert call.arguments["summary"] == "Updated task title"
-    assert call.arguments["assignee"] == "712020:arya-account-id"
+    assert call.arguments["fields"]["summary"] == "Updated task title"
+    assert call.arguments["fields"]["assignee"] == "712020:arya-account-id"
 
 
 def test_map_update_no_changed_fields_raises_error(mapper: JiraFieldMapper):
@@ -178,11 +178,11 @@ def test_map_flag_blocker_success(mapper: JiraFieldMapper):
     assert call_comment.arguments["issue_key"] == "TEST-105"
     assert call_comment.arguments["comment"] == "Blocked: Waiting on AI response schema definition"
 
-    # Step 2: jira_update_issue with label 'blocked'
+    # Step 2: jira_update_issue with label 'blocked' inside fields
     call_label = plan.tool_calls[1]
     assert call_label.tool_name == "jira_update_issue"
     assert call_label.arguments["issue_key"] == "TEST-105"
-    assert call_label.arguments["labels"] == ["blocked"]
+    assert call_label.arguments["fields"] == {"labels": ["blocked"]}
 
 
 def test_map_flag_blocker_missing_reason_raises_error(mapper: JiraFieldMapper):
@@ -276,3 +276,94 @@ async def test_service_apply_action_with_pydantic_model(jira_service: JiraIssueS
     assert res.outcome == "success"
     assert res.verified_readback is True
     assert res.jira_key == "TEST-101"
+
+
+@pytest.mark.asyncio
+async def test_flag_blocker_preserves_existing_labels(jira_service: JiraIssueService, mock_transport):
+    """Existing labels on a ticket must never be overwritten when adding 'blocked'."""
+    mock_transport.issues["TEST-105"] = {
+        "key": "TEST-105",
+        "summary": "Backend ticket",
+        "status": {"name": "In Progress"},
+        "issuetype": {"name": "Task"},
+        "labels": ["urgent", "backend"],
+        "comments": [],
+        "assignee": None,
+        "description": None,
+    }
+    res = await jira_service.apply_action({
+        "type": "flag_blocker",
+        "issue_key": "TEST-105",
+        "blocker": "Waiting on OAuth credentials",
+    })
+    assert res.outcome == "success"
+    assert res.verified_readback is True
+    assert mock_transport.issues["TEST-105"]["labels"] == ["urgent", "backend", "blocked"]
+
+
+@pytest.mark.asyncio
+async def test_flag_blocker_aborts_if_existing_labels_unreadable(jira_service: JiraIssueService, mock_transport):
+    """If jira_get_issue fails before updating labels, never risk wiping existing labels."""
+    mock_transport.issues["TEST-105"] = {
+        "key": "TEST-105",
+        "summary": "Backend ticket",
+        "status": {"name": "In Progress"},
+        "issuetype": {"name": "Task"},
+        "labels": ["urgent"],
+        "comments": [],
+        "assignee": None,
+        "description": None,
+    }
+    mock_transport.fail_readback = True
+    res = await jira_service.apply_action({
+        "type": "flag_blocker",
+        "issue_key": "TEST-105",
+        "blocker": "Waiting on OAuth credentials",
+    })
+    assert res.outcome == "failed"
+    assert "current labels" in res.error
+    assert mock_transport.issues["TEST-105"]["labels"] == ["urgent"]
+    assert not any(name == "jira_update_issue" for name, _ in mock_transport.call_history)
+
+
+@pytest.mark.asyncio
+async def test_update_issue_falls_back_to_json_string_fields(jira_service: JiraIssueService, mock_transport):
+    """Older mcp-atlassian connectors expecting `fields` as JSON string work automatically."""
+    mock_transport.fields_as_string = True
+    mock_transport.issues["TEST-105"] = {
+        "key": "TEST-105",
+        "summary": "Old summary",
+        "status": {"name": "To Do"},
+        "issuetype": {"name": "Task"},
+        "labels": [],
+        "comments": [],
+        "assignee": None,
+        "description": None,
+    }
+    res = await jira_service.apply_action({
+        "type": "update",
+        "issue_key": "TEST-105",
+        "summary": "New summary",
+    })
+    assert res.outcome == "success"
+    assert mock_transport.issues["TEST-105"]["summary"] == "New summary"
+    update_calls = [args for name, args in mock_transport.call_history if name == "jira_update_issue"]
+    assert isinstance(update_calls[-1]["fields"], str)
+
+
+@pytest.mark.asyncio
+async def test_jira_get_issue_does_not_truncate_over_4000_chars(jira_client, mock_transport):
+    """Ensure JiraMcpClient does not clip large jira_get_issue responses at 4000 chars."""
+    long_desc = "Detailed spec " * 400  # > 5,600 chars
+    mock_transport.issues["TEST-200"] = {
+        "key": "TEST-200",
+        "summary": "Large ticket",
+        "description": long_desc,
+        "status": {"name": "To Do"},
+        "labels": ["backend"],
+    }
+    res = await jira_client.call_tool("jira_get_issue", {"issue_key": "TEST-200"})
+    assert res.success is True
+    assert res.data is not None
+    assert len(res.output_text) > 4000
+    assert res.data["description"] == long_desc

@@ -5,6 +5,7 @@ import type { Point } from './inkBleed/inkTransition';
 export interface ThemeContextValue {
   theme: Theme;
   toggleTheme: (origin?: Point) => void;
+  setTheme: (nextTheme: Theme, origin?: Point) => void;
   registerCanvas: (canvas: HTMLCanvasElement) => () => void;
   isAnimating: boolean;
 }

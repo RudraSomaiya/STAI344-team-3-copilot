@@ -5,7 +5,9 @@ import { AppShell } from './components/AppShell';
 import { HomePage } from './pages/HomePage';
 import { NewAnalysisPage } from './pages/NewAnalysisPage';
 import { ReviewPage } from './pages/ReviewPage';
-import { PagePlaceholder } from './components/PagePlaceholder';
+import { ResultsPage } from './pages/ResultsPage';
+import { HistoryPage } from './pages/HistoryPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 const App: React.FC = () => {
   return (
@@ -17,40 +19,11 @@ const App: React.FC = () => {
             <Route index element={<HomePage />} />
             <Route path="analysis/new" element={<NewAnalysisPage />} />
 
-            {/* PM-128: Review Page */}
+            {/* Week 2 Pages */}
             <Route path="analysis/:id/review" element={<ReviewPage />} />
-
-            {/* Future week placeholders */}
-            <Route
-              path="analysis/:id/results"
-              element={
-                <PagePlaceholder
-                  title="Sync Results"
-                  subtitle="Detailed summary of committed changes and actions synced to Jira."
-                  badge="Results Workflow"
-                />
-              }
-            />
-            <Route
-              path="history"
-              element={
-                <PagePlaceholder
-                  title="Analysis History"
-                  subtitle="Browse previous meeting transcripts, proposed changes, and approval records."
-                  badge="History Log"
-                />
-              }
-            />
-            <Route
-              path="settings"
-              element={
-                <PagePlaceholder
-                  title="Workspace Settings"
-                  subtitle="Configure Jira integration parameters, default projects, and AI validation preferences."
-                  badge="Configuration"
-                />
-              }
-            />
+            <Route path="analysis/:id/results" element={<ResultsPage />} />
+            <Route path="history" element={<HistoryPage />} />
+            <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

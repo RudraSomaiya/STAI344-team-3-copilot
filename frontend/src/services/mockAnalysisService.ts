@@ -424,6 +424,10 @@ class MockAnalysisService {
     return this.items.map((item) => ({ ...item }));
   }
 
+  async getAnalysisHistory(variant: MockViewVariant = 'default'): Promise<RecentAnalysis[]> {
+    return this.getRecentAnalyses(variant);
+  }
+
   async getAnalysisById(id: string): Promise<AnalysisDetail | null> {
     await new Promise((resolve) => setTimeout(resolve, 120));
     const detail = this.details[id];
@@ -650,6 +654,16 @@ class MockAnalysisService {
     return {
       ...executionResult,
       outcomes: executionResult.outcomes.map((o) => ({ ...o })),
+    };
+  }
+
+  async getExecutionResult(analysisId: string): Promise<ExecutionResult | null> {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const result = this.results[analysisId];
+    if (!result) return null;
+    return {
+      ...result,
+      outcomes: result.outcomes.map((o) => ({ ...o })),
     };
   }
 
