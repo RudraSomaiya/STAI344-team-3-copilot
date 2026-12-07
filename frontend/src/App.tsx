@@ -4,6 +4,7 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import { AppShell } from './components/AppShell';
 import { HomePage } from './pages/HomePage';
 import { NewAnalysisPage } from './pages/NewAnalysisPage';
+import { ResultsPage } from './pages/ResultsPage';
 import { PagePlaceholder } from './components/PagePlaceholder';
 
 const App: React.FC = () => {
@@ -27,16 +28,10 @@ const App: React.FC = () => {
                 />
               }
             />
-            <Route
-              path="analysis/:id/results"
-              element={
-                <PagePlaceholder
-                  title="Sync Results"
-                  subtitle="Detailed summary of committed changes and actions synced to Jira."
-                  badge="Results Workflow"
-                />
-              }
-            />
+
+            {/* PM-129: Results Page */}
+            <Route path="analysis/:id/results" element={<ResultsPage />} />
+
             <Route
               path="history"
               element={
