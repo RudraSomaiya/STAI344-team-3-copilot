@@ -44,7 +44,8 @@ runs fully offline with a mock AI and two fake tickets.
 |---|---|---|
 | `AI_MODE` | `real` asks the real models in `core/llm.py`; anything else uses the mock | mock |
 | `AI_MODELS` | Model chain, first is tried first | `groq:qwen/qwen3.8-27b`, `groq:openai/gpt-oss-120b`, `ollama:qwen2.5:7b` |
-| `AI_PROMPT_VERSION` | Prompt file `prompts/transcript_to_actions_<version>.yaml` | `v1` |
+| `AI_PROMPT_VERSION` | Prompt file `prompts/transcript_to_actions_<version>.yaml` | `v4` |
+| `CORS_ORIGINS` | Allowed browser origins (comma-separated) | `http://localhost:5173` |
 | `JIRA_MODE` | `real` reads open tickets from Jira and enables the apply endpoint | off |
 | `DARN_DB_PATH` | SQLite file | `data/darn.db` (git-ignored) |
 | `GROQ_API_KEY` | Needed for the two Groq models | |
@@ -72,7 +73,7 @@ Ids are text: `meet_...` for meetings and `act_...` for actions.
 |---|---|
 | `GET /health` | The API is running |
 | `GET /api/v1/projects` | Projects the user may choose |
-| `POST /api/v1/meetings` | Submit title, meeting_date, project_key, transcript (up to 15,000 characters). Returns 202 and a meeting_id |
+| `POST /api/v1/meetings` | Submit title, meeting_date, project_key, transcript (up to 15,000 characters), optional `meeting_type` (`standup`/`sprint_planning`/`retrospective`/`other`), `source` (`manual`/`wispr_flow`), `source_note_id`. Prompt-injection notes are rejected with 422 before any AI call. Returns 202 and a meeting_id |
 | `POST /api/v1/meetings/{id}/retry` | Run a failed meeting again (409 unless it failed) |
 | `GET /api/v1/meetings` | History of meetings, newest first |
 | `GET /api/v1/meetings/{id}` | Status (`processing`, `ready`, `applied`, `failed`), model used, actions, problems and results. `message` says so when nothing actionable was found |
@@ -80,6 +81,14 @@ Ids are text: `meet_...` for meetings and `act_...` for actions.
 | `POST /api/v1/actions/{id}/approve` | Approve a pending action |
 | `POST /api/v1/actions/{id}/reject` | Reject a pending or approved action |
 | `POST /api/v1/meetings/{id}/apply` | Write every approved action to Jira (needs `JIRA_MODE=real`). Returns one result per action. A second call returns the stored results and runs nothing again |
+| `GET /api/v1/integrations` | Connection status for Teams and Wispr Flow, plus saved project default Teams channels |
+| `GET /api/v1/integrations/teams/connect` | Returns the Microsoft OAuth authorize URL (`MS_CLIENT_ID` required) |
+| `GET /api/v1/integrations/teams/callback` | OAuth callback; stores encrypted tokens and redirects to the frontend |
+| `DELETE /api/v1/integrations/teams` | Disconnect Teams (revokes stored tokens) |
+| `GET /api/v1/teams/teams` | List joined Teams for the signed-in user |
+| `GET /api/v1/teams/{team_id}/channels` | List channels in a team |
+| `PUT /api/v1/projects/{key}/teams-channel` | Save the default Teams channel for a project |
+| `POST /api/v1/meetings/{id}/teams-post` | Post meeting minutes to Teams (independent of Jira). Replay returns the stored `web_url` and does not double-post |
 
 ## How Jira is called
 

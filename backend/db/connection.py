@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Generator, Optional, Union
 
-from backend.db.schema import ALL_SCHEMA_STATEMENTS
+from backend.db.schema import ALL_SCHEMA_STATEMENTS, MEETING_V11_COLUMNS
 
 # Default database file in project root data/ directory
 DEFAULT_DB_DIR = Path(__file__).resolve().parent.parent.parent / "data"
@@ -93,3 +93,8 @@ def init_db(db_path: Optional[Union[str, Path]] = None) -> None:
     with get_db_connection(db_path) as conn:
         for statement in ALL_SCHEMA_STATEMENTS:
             conn.executescript(statement)
+        # Existing v1.0 files: add PRD 1.1 meeting columns when missing.
+        existing = {row[1] for row in conn.execute("PRAGMA table_info(meetings)").fetchall()}
+        for name, decl in MEETING_V11_COLUMNS:
+            if name not in existing:
+                conn.execute(f"ALTER TABLE meetings ADD COLUMN {name} {decl}")

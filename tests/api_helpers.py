@@ -18,11 +18,15 @@ MEETING = {
 @pytest.fixture
 def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setenv("DARN_DB_PATH", str(tmp_path / "copilot.db"))
+    monkeypatch.setenv("DARN_TOKEN_KEY", "test-token-key-not-for-production")
     monkeypatch.delenv("AI_MODE", raising=False)
     monkeypatch.delenv("JIRA_MODE", raising=False)
     # Never read the developer's real .env: roster and allowlist are the built-in defaults.
     monkeypatch.setattr(rules, "get_config", lambda: JiraConfig())
     store._snapshots.clear()
+    # Reset any Teams client injected by earlier tests.
+    from backend.services import teams_gateway
+    teams_gateway.set_teams_client(None)
 
 
 def submit(client, **overrides) -> str:

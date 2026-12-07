@@ -13,7 +13,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from backend.db.connection import get_db_connection, init_db
-from backend.db.models import ActionRecord, MeetingRecord, ResultRecord
+from backend.db.crypto import decrypt_secret, encrypt_secret
+from backend.db.models import (
+    ActionRecord,
+    IntegrationRecord,
+    MeetingRecord,
+    ProjectTeamsChannelRecord,
+    ResultRecord,
+    TeamsPostRecord,
+)
 
 VALID_MEETING_STATUSES = {"processing", "ready", "applied", "failed"}
 VALID_ACTION_TYPES = {"create", "update", "transition", "flag_blocker"}
@@ -47,6 +55,9 @@ class DarnDatabase:
         model: Optional[str] = None,
         error: Optional[str] = None,
         meeting_id: Optional[str] = None,
+        meeting_type: str = "standup",
+        source: str = "manual",
+        source_note_id: Optional[str] = None,
     ) -> MeetingRecord:
         """Create a new meeting record."""
         if status not in VALID_MEETING_STATUSES:
@@ -54,14 +65,21 @@ class DarnDatabase:
 
         mid = (meeting_id or f"meet_{uuid.uuid4().hex[:12]}").strip()
         created_at = _utcnow_iso()
+        note_id = (source_note_id or "").strip() or None
 
         with get_db_connection(self.db_path) as conn:
             conn.execute(
                 """
-                INSERT INTO meetings (id, title, meeting_date, project_key, transcript, status, model, created_at, error)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO meetings (
+                    id, title, meeting_date, project_key, transcript, status, model, created_at, error,
+                    meeting_type, source, source_note_id
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (mid, title.strip(), meeting_date.strip(), project_key.strip().upper(), transcript, status, model, created_at, error),
+                (
+                    mid, title.strip(), meeting_date.strip(), project_key.strip().upper(), transcript,
+                    status, model, created_at, error, meeting_type, source, note_id,
+                ),
             )
 
         meeting = self.get_meeting(mid)
@@ -384,3 +402,174 @@ class DarnDatabase:
                 (meeting_id.strip(),),
             )
             return [ResultRecord.from_row(row) for row in cursor.fetchall()]
+
+    # -------------------------------------------------------------------------
+    # Integrations / Teams (PRD 1.1 — minimal store for Arya's Teams routes)
+    # -------------------------------------------------------------------------
+
+    def get_integration(self, provider: str) -> Optional[IntegrationRecord]:
+        with get_db_connection(self.db_path) as conn:
+            row = conn.execute(
+                "SELECT * FROM integrations WHERE provider = ?", (provider.strip(),)
+            ).fetchone()
+            return IntegrationRecord.from_row(row) if row else None
+
+    def save_integration_tokens(
+        self,
+        provider: str,
+        access_token: str,
+        refresh_token: Optional[str] = None,
+        expires_at: Optional[str] = None,
+        account_label: Optional[str] = None,
+    ) -> IntegrationRecord:
+        now = _utcnow_iso()
+        with get_db_connection(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO integrations (
+                    provider, access_token_enc, refresh_token_enc, expires_at, account_label, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(provider) DO UPDATE SET
+                    access_token_enc = excluded.access_token_enc,
+                    refresh_token_enc = excluded.refresh_token_enc,
+                    expires_at = excluded.expires_at,
+                    account_label = excluded.account_label,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    provider.strip(),
+                    encrypt_secret(access_token),
+                    encrypt_secret(refresh_token),
+                    expires_at,
+                    account_label,
+                    now,
+                ),
+            )
+        record = self.get_integration(provider)
+        if record is None:
+            raise RuntimeError(f"Failed to save integration {provider}")
+        return record
+
+    def get_integration_tokens(self, provider: str) -> Optional[Dict[str, Optional[str]]]:
+        record = self.get_integration(provider)
+        if record is None or not record.access_token_enc:
+            return None
+        return {
+            "access_token": decrypt_secret(record.access_token_enc),
+            "refresh_token": decrypt_secret(record.refresh_token_enc),
+            "expires_at": record.expires_at,
+            "account_label": record.account_label,
+        }
+
+    def revoke_integration(self, provider: str) -> bool:
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute(
+                "DELETE FROM integrations WHERE provider = ?", (provider.strip(),)
+            )
+            return cursor.rowcount > 0
+
+    def get_project_teams_channel(self, project_key: str) -> Optional[ProjectTeamsChannelRecord]:
+        with get_db_connection(self.db_path) as conn:
+            row = conn.execute(
+                "SELECT * FROM project_teams_channels WHERE project_key = ?",
+                (project_key.strip().upper(),),
+            ).fetchone()
+            return ProjectTeamsChannelRecord.from_row(row) if row else None
+
+    def list_project_teams_channels(self) -> List[ProjectTeamsChannelRecord]:
+        with get_db_connection(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT * FROM project_teams_channels ORDER BY project_key ASC"
+            ).fetchall()
+            return [ProjectTeamsChannelRecord.from_row(r) for r in rows]
+
+    def set_project_teams_channel(
+        self,
+        project_key: str,
+        team_id: str,
+        channel_id: str,
+        team_name: Optional[str] = None,
+        channel_name: Optional[str] = None,
+    ) -> ProjectTeamsChannelRecord:
+        now = _utcnow_iso()
+        key = project_key.strip().upper()
+        with get_db_connection(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO project_teams_channels (
+                    project_key, team_id, channel_id, team_name, channel_name, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(project_key) DO UPDATE SET
+                    team_id = excluded.team_id,
+                    channel_id = excluded.channel_id,
+                    team_name = excluded.team_name,
+                    channel_name = excluded.channel_name,
+                    updated_at = excluded.updated_at
+                """,
+                (key, team_id.strip(), channel_id.strip(), team_name, channel_name, now),
+            )
+        record = self.get_project_teams_channel(key)
+        if record is None:
+            raise RuntimeError(f"Failed to save Teams channel for {key}")
+        return record
+
+    def get_teams_post(self, meeting_id: str, channel_id: str) -> Optional[TeamsPostRecord]:
+        with get_db_connection(self.db_path) as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM teams_posts
+                WHERE meeting_id = ? AND channel_id = ?
+                """,
+                (meeting_id.strip(), channel_id.strip()),
+            ).fetchone()
+            return TeamsPostRecord.from_row(row) if row else None
+
+    def save_teams_post(
+        self,
+        meeting_id: str,
+        team_id: str,
+        channel_id: str,
+        message_id: Optional[str] = None,
+        web_url: Optional[str] = None,
+        posted_by: Optional[str] = None,
+        safe_error_code: Optional[str] = None,
+        post_id: Optional[str] = None,
+    ) -> TeamsPostRecord:
+        pid = (post_id or f"tpost_{uuid.uuid4().hex[:12]}").strip()
+        now = _utcnow_iso()
+        with get_db_connection(self.db_path) as conn:
+            existing = conn.execute(
+                "SELECT id FROM teams_posts WHERE meeting_id = ? AND channel_id = ?",
+                (meeting_id.strip(), channel_id.strip()),
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    """
+                    UPDATE teams_posts
+                    SET team_id = ?, message_id = ?, web_url = ?, posted_by = ?,
+                        posted_at = ?, safe_error_code = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        team_id.strip(), message_id, web_url, posted_by, now,
+                        safe_error_code, existing["id"],
+                    ),
+                )
+                pid = existing["id"]
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO teams_posts (
+                        id, meeting_id, team_id, channel_id, message_id, web_url,
+                        posted_by, posted_at, safe_error_code
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        pid, meeting_id.strip(), team_id.strip(), channel_id.strip(),
+                        message_id, web_url, posted_by, now, safe_error_code,
+                    ),
+                )
+        record = self.get_teams_post(meeting_id, channel_id)
+        if record is None:
+            raise RuntimeError("Failed to save Teams post record")
+        return record

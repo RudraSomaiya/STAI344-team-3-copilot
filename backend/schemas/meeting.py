@@ -6,6 +6,8 @@ from backend.schemas.action import ActionResponse
 from backend.schemas.apply import ActionResultItem
 
 MeetingStatus = Literal["processing", "ready", "applied", "failed"]
+MeetingType = Literal["standup", "sprint_planning", "retrospective", "other"]
+MeetingSource = Literal["manual", "wispr_flow"]
 
 
 class MeetingCreate(BaseModel):
@@ -15,6 +17,9 @@ class MeetingCreate(BaseModel):
     meeting_date: datetime.date
     project_key: str = Field(min_length=1)
     transcript: str = Field(min_length=1, max_length=15000)
+    meeting_type: MeetingType = "standup"
+    source: MeetingSource = "manual"
+    source_note_id: Optional[str] = None
 
 
 class MeetingAccepted(BaseModel):
@@ -28,6 +33,8 @@ class MeetingHistoryItem(BaseModel):
     title: str
     meeting_date: datetime.date
     status: MeetingStatus
+    meeting_type: MeetingType = "standup"
+    source: MeetingSource = "manual"
 
 
 class Problem(BaseModel):
@@ -41,6 +48,9 @@ class MeetingDetail(BaseModel):
     meeting_date: datetime.date
     project_key: str
     status: MeetingStatus
+    meeting_type: MeetingType = "standup"
+    source: MeetingSource = "manual"
+    source_note_id: Optional[str] = None
     model: Optional[str] = None
     error: Optional[str] = None
     message: Optional[str] = None

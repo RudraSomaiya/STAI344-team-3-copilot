@@ -48,24 +48,26 @@ def format_tickets(tickets):
     return "\n".join(f"- {t['key']} [{t['status']}] {t['summary']} (assignee: {t.get('assignee') or 'none'})" for t in tickets)
 
 
-def build_messages(transcript, tickets, roster, prompt_version="v1", today=None):
+def build_messages(transcript, tickets, roster, prompt_version="v1", today=None, meeting_type=None):
     system = load_prompt(prompt_version).format(
         today=today or date.today().isoformat(),
         roster=", ".join(roster),
         tickets=format_tickets(tickets),
     )
+    if meeting_type:
+        system = f"Meeting type: {meeting_type}.\n\n{system}"
     return [{"role": "system", "content": system}, {"role": "user", "content": transcript}]
 
 
 def extract_actions_detailed(transcript, tickets, roster, model="qwen2.5:7b", prompt_version="v1",
-                             today=None, structured="schema", extra=None):
+                             today=None, structured="schema", extra=None, meeting_type=None):
     """Ask the model for an ActionPlan without raising on bad output.
 
     Returns a dict: plan (ActionPlan or None), seconds, mode (how JSON was requested),
     error (why the reply could not be used, or None) and raw (the reply text).
     `model` is a core.llm spec such as "qwen2.5:7b" or "groq:openai/gpt-oss-20b".
     """
-    messages = build_messages(transcript, tickets, roster, prompt_version, today)
+    messages = build_messages(transcript, tickets, roster, prompt_version, today, meeting_type=meeting_type)
     result = chat(model, messages, schema=ActionPlan.model_json_schema(), structured=structured, extra=extra)
     out = {"plan": None, "seconds": result.seconds, "mode": result.mode, "error": None, "raw": result.content}
     try:

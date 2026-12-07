@@ -1,0 +1,62 @@
+from typing import List, Literal, Optional
+from pydantic import BaseModel, Field
+
+
+class IntegrationStatus(BaseModel):
+    provider: Literal["teams", "wispr_flow"]
+    connected: bool
+    account_label: Optional[str] = None
+
+
+class ProjectTeamsChannel(BaseModel):
+    project_key: str
+    team_id: str
+    channel_id: str
+    team_name: Optional[str] = None
+    channel_name: Optional[str] = None
+
+
+class IntegrationsResponse(BaseModel):
+    integrations: List[IntegrationStatus]
+    project_channels: List[ProjectTeamsChannel] = []
+
+
+class TeamsConnectResponse(BaseModel):
+    authorize_url: str
+
+
+class TeamsDisconnectResponse(BaseModel):
+    message: str
+    connected: bool = False
+
+
+class TeamItem(BaseModel):
+    id: str
+    displayName: str
+
+
+class ChannelItem(BaseModel):
+    id: str
+    displayName: str
+
+
+class TeamsChannelUpdate(BaseModel):
+    team_id: str = Field(min_length=1)
+    channel_id: str = Field(min_length=1)
+    team_name: Optional[str] = None
+    channel_name: Optional[str] = None
+
+
+class TeamsPostRequest(BaseModel):
+    team_id: Optional[str] = None
+    channel_id: Optional[str] = None
+    summary: Optional[str] = None  # unchanged minutes text; defaults to meeting title/transcript note
+
+
+class TeamsPostResponse(BaseModel):
+    meeting_id: str
+    team_id: str
+    channel_id: str
+    message_id: Optional[str] = None
+    web_url: Optional[str] = None
+    replayed: bool = False

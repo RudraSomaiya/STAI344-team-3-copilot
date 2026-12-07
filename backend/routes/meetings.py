@@ -3,6 +3,7 @@ from typing import List
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
 from backend import store
+from backend.guardrail import blocked_reason
 from backend.rules import get_allowed_projects
 from backend.schemas.meeting import (MeetingAccepted, MeetingCreate, MeetingDetail,
                                      MeetingHistoryItem)
@@ -17,9 +18,15 @@ def submit_meeting(meeting: MeetingCreate, background_tasks: BackgroundTasks):
     if project not in get_allowed_projects():
         raise HTTPException(status_code=400, detail=f"Project {meeting.project_key} is not allowed")
 
+    # PRD §8.3: reject prompt-injection before any LLM call, store, or transcript log.
+    if blocked_reason(meeting.transcript):
+        raise HTTPException(status_code=422, detail="Notes look like a prompt-injection attempt and were rejected.")
+
     record = store.get_db().create_meeting(
         title=meeting.title, meeting_date=meeting.meeting_date.isoformat(),
-        project_key=project, transcript=meeting.transcript, status="processing")
+        project_key=project, transcript=meeting.transcript, status="processing",
+        meeting_type=meeting.meeting_type, source=meeting.source,
+        source_note_id=meeting.source_note_id)
 
     # The AI can take seconds, so answer now and process in the background.
     background_tasks.add_task(process_meeting, record.id)

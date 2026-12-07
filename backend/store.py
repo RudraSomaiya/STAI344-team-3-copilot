@@ -90,6 +90,9 @@ def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
         "message": "Nothing actionable was found in the notes. Nothing will be written to Jira." if nothing else None,
         "id": meeting.id, "title": meeting.title, "meeting_date": meeting.meeting_date,
         "project_key": meeting.project_key, "status": meeting.status,
+        "meeting_type": getattr(meeting, "meeting_type", None) or "standup",
+        "source": getattr(meeting, "source", None) or "manual",
+        "source_note_id": getattr(meeting, "source_note_id", None),
         "model": meeting.model, "error": meeting.error,
         "actions": [action_view(a) for a in records if not a.problem_reason],
         "problems": [{"action": {n: getattr(a, n) for n in ACTION_FIELDS}, "reason": a.problem_reason}

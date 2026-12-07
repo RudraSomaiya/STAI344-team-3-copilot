@@ -1,11 +1,16 @@
+import os
+
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from backend.errors import register_error_handling
 from backend.routes.actions import router as actions_router
 from backend.routes.apply import router as apply_router
+from backend.routes.integrations import router as integrations_router
 from backend.routes.meetings import router as meetings_router
 from backend.routes.projects import router as projects_router
+from backend.routes.teams import router as teams_router
 
 app = FastAPI(
     title="Jira Board Copilot",
@@ -15,12 +20,24 @@ app = FastAPI(
 
 load_dotenv()  # .env in the repo root (git-ignored): AI_MODE, JIRA_MODE and the keys
 
+# Nishi's Vite frontend (PRD §13). Override with CORS_ORIGINS=comma,separated,list
+_cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 register_error_handling(app)
 
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(meetings_router, prefix="/api/v1")
 app.include_router(actions_router, prefix="/api/v1")
 app.include_router(apply_router, prefix="/api/v1")
+app.include_router(integrations_router, prefix="/api/v1")
+app.include_router(teams_router, prefix="/api/v1")
 
 
 @app.get("/")
