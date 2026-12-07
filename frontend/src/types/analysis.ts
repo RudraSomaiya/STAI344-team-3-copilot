@@ -44,6 +44,11 @@ export interface ProjectRosterMember {
   initials: string;
 }
 
+export interface PermittedTransition {
+  from: string;
+  to: string;
+}
+
 export interface AnalysisDetail {
   id: string;
   title: string;
