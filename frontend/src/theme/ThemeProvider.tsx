@@ -49,9 +49,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [controller],
   );
 
-  const toggleTheme = useCallback(
-    (origin?: Point) => {
-      const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark';
+  const applyNextTheme = useCallback(
+    (nextTheme: Theme, origin?: Point) => {
+      if (nextTheme === theme) return;
       setIsAnimating(true);
       controller.toggle(theme, nextTheme, origin);
       setTimeout(() => {
@@ -61,11 +61,20 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [theme, controller],
   );
 
+  const toggleTheme = useCallback(
+    (origin?: Point) => {
+      const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark';
+      applyNextTheme(nextTheme, origin);
+    },
+    [theme, applyNextTheme],
+  );
+
   return (
     <ThemeContext.Provider
       value={{
         theme,
         toggleTheme,
+        setTheme: applyNextTheme,
         registerCanvas,
         isAnimating,
       }}
