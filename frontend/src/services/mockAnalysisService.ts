@@ -290,6 +290,10 @@ class MockAnalysisService {
     return [...this.items];
   }
 
+  async getAnalysisHistory(variant: MockViewVariant = 'default'): Promise<RecentAnalysis[]> {
+    return this.getRecentAnalyses(variant);
+  }
+
   async getAnalysisById(id: string): Promise<AnalysisDetail | null> {
     await new Promise((resolve) => setTimeout(resolve, 120));
     const detail = this.details[id];
