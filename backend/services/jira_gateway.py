@@ -1,8 +1,9 @@
-"""Builds the one JiraIssueService the apply endpoint uses.
+"""Builds the JiraIssueService the apply endpoint uses.
 
 Writes happen only when JIRA_MODE=real and the Jira settings in .env are complete.
-Results are kept in SQLite (Dakshya's SqliteActionResultStore), so an action applied
-before a restart is never written to Jira again.
+Uses the shared long-lived Jira MCP session pool (PRD section 9.4) and stores results
+in SQLite (Dakshya's SqliteActionResultStore), so an action applied before a restart
+is never written to Jira again.
 """
 import os
 from functools import lru_cache
@@ -10,8 +11,8 @@ from functools import lru_cache
 from fastapi import HTTPException
 
 from backend.db.result_store import SqliteActionResultStore
-from backend.jira.client import JiraMcpClient
 from backend.jira.config import ConfigurationError, JiraConfig
+from backend.jira.pool import get_shared_jira_client
 from backend.jira.service import JiraIssueService
 
 
@@ -19,7 +20,7 @@ from backend.jira.service import JiraIssueService
 def _build_service() -> JiraIssueService:
     config = JiraConfig.from_env()
     config.validate_credentials()
-    return JiraIssueService(config, JiraMcpClient(config), result_store=SqliteActionResultStore())
+    return JiraIssueService(config, get_shared_jira_client(config), result_store=SqliteActionResultStore())
 
 
 def get_jira_service() -> JiraIssueService:

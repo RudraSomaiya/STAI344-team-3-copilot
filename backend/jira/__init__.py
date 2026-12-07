@@ -13,8 +13,19 @@ from backend.jira.config import (
 )
 from backend.jira.client import (
     ENABLED_JIRA_TOOLS,
+    MAX_SEARCH_RESULT_CHARS,
+    MAX_TOOL_RESULT_CHARS,
+    READ_ONLY_JIRA_TOOLS,
     JiraMcpClient,
     McpToolResult,
+)
+from backend.jira.pool import (
+    JiraMcpSessionPool,
+    PooledJiraMcpClient,
+    get_jira_mcp_pool,
+    get_shared_jira_client,
+    reset_jira_mcp_pool,
+    shutdown_jira_mcp_pool,
 )
 from backend.jira.mapper import (
     ActionMappingPlan,
@@ -64,8 +75,17 @@ __all__ = [
     "ProjectNotAllowlistedError",
     "JiraConfig",
     "ENABLED_JIRA_TOOLS",
+    "MAX_SEARCH_RESULT_CHARS",
+    "MAX_TOOL_RESULT_CHARS",
+    "READ_ONLY_JIRA_TOOLS",
     "JiraMcpClient",
     "McpToolResult",
+    "JiraMcpSessionPool",
+    "PooledJiraMcpClient",
+    "get_jira_mcp_pool",
+    "get_shared_jira_client",
+    "reset_jira_mcp_pool",
+    "shutdown_jira_mcp_pool",
     "ActionMappingPlan",
     "FieldMappingError",
     "JiraFieldMapper",
