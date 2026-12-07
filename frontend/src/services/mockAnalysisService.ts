@@ -1,11 +1,8 @@
 import type {
-  ActionType,
-  AnalysisDetail,
+  RecentAnalysis,
+  JiraProjectOption,
   AnalysisFormData,
   AnalysisSubmissionResult,
-  ExecutionResult,
-  JiraProjectOption,
-  RecentAnalysis,
 } from '../types/analysis';
 
 export const MOCK_JIRA_PROJECTS: JiraProjectOption[] = [
@@ -72,82 +69,6 @@ export const INITIAL_MOCK_RECENT_ANALYSES: RecentAnalysis[] = [
   },
 ];
 
-const INITIAL_ANALYSIS_DETAILS: Record<string, AnalysisDetail> = {
-  'sprint-24-standup': {
-    id: 'sprint-24-standup',
-    title: 'Sprint 24 Standup',
-    date: 'Today, Oct 24',
-    projectKey: 'CORE',
-    projectName: 'Core Platform',
-    status: 'ready',
-    statusLabel: 'Ready for Review',
-    fallbackUsed: false,
-    actions: [],
-    droppedActions: [],
-  },
-};
-
-const INITIAL_EXECUTION_RESULTS: Record<string, ExecutionResult> = {
-  'frontend-review-meeting': {
-    analysisId: 'frontend-review-meeting',
-    meetingTitle: 'Frontend Review Meeting',
-    meetingDate: 'Oct 22, 2024',
-    projectKey: 'WEB',
-    projectName: 'Web Experience',
-    overallStatus: 'partial_success',
-    overallStatusLabel: 'Partial Success (3 of 4)',
-    successfulCount: 3,
-    failedCount: 1,
-    totalExecuted: 4,
-    executedAt: 'Oct 22, 2024, 11:18 AM',
-    outcomes: [
-      {
-        actionId: 'fr-1',
-        actionType: 'transition_issue',
-        summary: 'Dark theme review screen tokens',
-        outcome: 'success',
-        jiraIssueKey: 'WEB-208 (Mock)',
-        verificationStatus: 'Verified (Mock Read-Back)',
-        verificationDetail: 'Mock read-back confirmed status transitioned from In Progress to In Review.',
-        detailText: 'In Progress → In Review',
-      },
-      {
-        actionId: 'fr-2',
-        actionType: 'create_issue',
-        summary: 'Audit keyboard focus states across shell',
-        outcome: 'success',
-        jiraIssueKey: 'WEB-214 (Mock)',
-        verificationStatus: 'Verified (Mock Read-Back)',
-        verificationDetail: 'Mock read-back confirmed new Task created and assigned to Nishi Kasat.',
-        detailText: 'New Task • Assignee: Nishi Kasat',
-      },
-      {
-        actionId: 'fr-3',
-        actionType: 'update_issue',
-        summary: 'Build the review screen',
-        outcome: 'success',
-        jiraIssueKey: 'WEB-156 (Mock)',
-        verificationStatus: 'Verified (Mock Read-Back)',
-        verificationDetail: 'Mock read-back confirmed assignee updated to Nishi Kasat.',
-        detailText: 'Assignee: Unassigned → Nishi Kasat',
-      },
-      {
-        actionId: 'fr-4',
-        actionType: 'flag_blocker',
-        summary: 'Finalize AI layer response format',
-        outcome: 'failed',
-        jiraIssueKey: 'WEB-158 (Mock)',
-        verificationStatus: 'Not Applied',
-        verificationDetail: 'Issue WEB-158 remains unchanged in its prior state.',
-        failureReason:
-          'Mock execution rejected: The current mock role lacks permission to flag impediments on WEB-158.',
-        recommendation: 'Request project admin permissions or flag the blocker manually in Jira.',
-        detailText: 'Flag blocker: Waiting for final JSON schema approval',
-      },
-    ],
-  },
-};
-
 export const SAMPLE_TRANSCRIPT = `Sprint 24 Daily Standup - 05/12/2025
 
 - Maya Lin: Finished OAuth token refresh fix (CORE-412). Needs QA verification before Friday release.
@@ -159,8 +80,6 @@ export type MockViewVariant = 'default' | 'loading' | 'empty' | 'error';
 
 class MockAnalysisService {
   private items: RecentAnalysis[] = [...INITIAL_MOCK_RECENT_ANALYSES];
-  private details: Record<string, AnalysisDetail> = { ...INITIAL_ANALYSIS_DETAILS };
-  private results: Record<string, ExecutionResult> = { ...INITIAL_EXECUTION_RESULTS };
 
   async getRecentAnalyses(variant: MockViewVariant = 'default'): Promise<RecentAnalysis[]> {
     if (variant === 'loading') {
@@ -184,22 +103,6 @@ class MockAnalysisService {
     return [...this.items];
   }
 
-  async getAnalysisById(id: string): Promise<AnalysisDetail | null> {
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    const detail = this.details[id];
-    return detail ? { ...detail } : null;
-  }
-
-  async getExecutionResult(analysisId: string): Promise<ExecutionResult | null> {
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    const result = this.results[analysisId];
-    if (!result) return null;
-    return {
-      ...result,
-      outcomes: result.outcomes.map((o) => ({ ...o })),
-    };
-  }
-
   async retryAnalysis(id: string): Promise<RecentAnalysis> {
     await new Promise((resolve) => setTimeout(resolve, 600));
     const target = this.items.find((item) => item.id === id);
@@ -207,6 +110,7 @@ class MockAnalysisService {
       throw new Error(`Analysis with ID ${id} not found.`);
     }
 
+    // Change status from failed to processing, then to ready
     target.status = 'ready';
     target.statusLabel = 'Ready for Review';
     target.proposalsCount = 3;
@@ -222,6 +126,7 @@ class MockAnalysisService {
     data: AnalysisFormData,
     simulateFailure = false,
   ): Promise<AnalysisSubmissionResult> {
+    // Validate inputs
     if (!data.meetingTitle.trim()) {
       throw new Error('Meeting title is required.');
     }
@@ -242,6 +147,7 @@ class MockAnalysisService {
       );
     }
 
+    // Simulate network delay
     await new Promise((resolve) => setTimeout(resolve, 1200));
 
     if (simulateFailure) {
@@ -250,12 +156,12 @@ class MockAnalysisService {
       );
     }
 
-    const slug =
-      data.meetingTitle
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '') || `analysis-${Date.now()}`;
+    const slug = data.meetingTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || `analysis-${Date.now()}`;
 
+    // Add to mock recent list
     const newEntry: RecentAnalysis = {
       id: slug,
       title: data.meetingTitle.trim(),
@@ -284,10 +190,3 @@ class MockAnalysisService {
 }
 
 export const mockAnalysisService = new MockAnalysisService();
-
-export const ACTION_TYPE_LABELS: Record<ActionType, string> = {
-  create_issue: 'Create Issue',
-  update_issue: 'Update Issue',
-  transition_issue: 'Transition Issue',
-  flag_blocker: 'Flag Blocker',
-};
