@@ -5,6 +5,7 @@ import { AppShell } from './components/AppShell';
 import { HomePage } from './pages/HomePage';
 import { NewAnalysisPage } from './pages/NewAnalysisPage';
 import { ReviewPage } from './pages/ReviewPage';
+import { ResultsPage } from './pages/ResultsPage';
 import { PagePlaceholder } from './components/PagePlaceholder';
 
 const App: React.FC = () => {
@@ -20,17 +21,10 @@ const App: React.FC = () => {
             {/* PM-128: Review Page */}
             <Route path="analysis/:id/review" element={<ReviewPage />} />
 
+            {/* PM-129: Results Page */}
+            <Route path="analysis/:id/results" element={<ResultsPage />} />
+
             {/* Future week placeholders */}
-            <Route
-              path="analysis/:id/results"
-              element={
-                <PagePlaceholder
-                  title="Sync Results"
-                  subtitle="Detailed summary of committed changes and actions synced to Jira."
-                  badge="Results Workflow"
-                />
-              }
-            />
             <Route
               path="history"
               element={
