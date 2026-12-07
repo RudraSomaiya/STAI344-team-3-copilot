@@ -6,10 +6,24 @@ from backend.schemas.apply import (
     ErrorDetail,
     ErrorResponse,
 )
+from backend.schemas.wispr import (
+    WisprConnectionStatusResponse,
+    WisprConnectResponse,
+    WisprDisconnectResponse,
+    WisprNoteDetailResponse,
+    WisprNoteListItem,
+    WisprNotesResponse,
+)
 
 __all__ = [
     "ActionResultItem",
     "ApplyResponse",
     "ErrorDetail",
     "ErrorResponse",
+    "WisprConnectResponse",
+    "WisprConnectionStatusResponse",
+    "WisprDisconnectResponse",
+    "WisprNoteDetailResponse",
+    "WisprNoteListItem",
+    "WisprNotesResponse",
 ]
