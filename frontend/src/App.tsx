@@ -4,6 +4,7 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import { AppShell } from './components/AppShell';
 import { HomePage } from './pages/HomePage';
 import { NewAnalysisPage } from './pages/NewAnalysisPage';
+import { ReviewPage } from './pages/ReviewPage';
 import { PagePlaceholder } from './components/PagePlaceholder';
 
 const App: React.FC = () => {
@@ -16,17 +17,10 @@ const App: React.FC = () => {
             <Route index element={<HomePage />} />
             <Route path="analysis/new" element={<NewAnalysisPage />} />
 
+            {/* PM-128: Review Page */}
+            <Route path="analysis/:id/review" element={<ReviewPage />} />
+
             {/* Future week placeholders */}
-            <Route
-              path="analysis/:id/review"
-              element={
-                <PagePlaceholder
-                  title="Review Proposed Changes"
-                  subtitle="Verify automated ticket modifications extracted from meeting transcript before committing to Jira."
-                  badge="Review Workflow"
-                />
-              }
-            />
             <Route
               path="analysis/:id/results"
               element={
