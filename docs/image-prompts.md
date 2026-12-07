@@ -1,6 +1,6 @@
 # Image prompts for Gemini (Ian Xiaohei style)
 
-Four illustrations for the README, slides and the Thursday review, written with the project's `ian-xiaohei-illustrations` skill (`.claude/skills/`). They are deliberately simple sketches. The exact diagrams are in [`docs/architecture/`](architecture/README.md).
+Four illustrations for the README, slides and the Thursday review, in the project's Ian Xiaohei illustration style. They are deliberately simple sketches. The exact diagrams are in [`docs/architecture/`](architecture/README.md).
 
 ## How to use
 
