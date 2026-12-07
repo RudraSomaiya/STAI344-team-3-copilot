@@ -177,23 +177,25 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Test harness toolbar to review mock variants */}
-          <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] text-xs font-mono-sm">
-            <span className="px-2 text-[var(--color-text-secondary)]">Mock view:</span>
-            {(['default', 'loading', 'empty', 'error'] as MockViewVariant[]).map((variant) => (
-              <button
-                key={variant}
-                type="button"
-                onClick={() => handleVariantChange(variant)}
-                className={`px-2.5 py-1 rounded capitalize transition-colors ${
-                  viewVariant === variant
-                    ? 'bg-[var(--color-card)] text-[var(--color-text-primary)] font-semibold shadow-xs border border-[var(--color-border-subtle)]'
-                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                }`}
-              >
-                {variant}
-              </button>
-            ))}
-          </div>
+          {import.meta.env.DEV && (
+            <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] text-xs font-mono-sm">
+              <span className="px-2 text-[var(--color-text-secondary)]">Mock view:</span>
+              {(['default', 'loading', 'empty', 'error'] as MockViewVariant[]).map((variant) => (
+                <button
+                  key={variant}
+                  type="button"
+                  onClick={() => handleVariantChange(variant)}
+                  className={`px-2.5 py-1 rounded capitalize transition-colors ${
+                    viewVariant === variant
+                      ? 'bg-[var(--color-card)] text-[var(--color-text-primary)] font-semibold shadow-xs border border-[var(--color-border-subtle)]'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                  }`}
+                >
+                  {variant}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Loading State */}
