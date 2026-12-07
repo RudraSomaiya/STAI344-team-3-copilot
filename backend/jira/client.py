@@ -28,7 +28,7 @@ ENABLED_JIRA_TOOLS: List[str] = [
     "jira_add_comment",
 ]
 
-MAX_TOOL_RESULT_CHARS: int = 4000
+MAX_TOOL_RESULT_CHARS: int = 100_000
 MAX_SEARCH_RESULT_CHARS: int = 100_000
 
 

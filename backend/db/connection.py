@@ -12,7 +12,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Generator, Optional, Union
 
-from backend.db.schema import ALL_SCHEMA_STATEMENTS
+from backend.db.schema import (
+    CREATE_INDEXES,
+    MEETINGS_MIGRATION_COLUMNS,
+    TABLE_SCHEMA_STATEMENTS,
+)
 
 # Default database file in project root data/ directory
 DEFAULT_DB_DIR = Path(__file__).resolve().parent.parent.parent / "data"
@@ -85,11 +89,21 @@ def get_db_connection(db_path: Optional[Union[str, Path]] = None) -> Generator[s
         conn.close()
 
 
+def _migrate_meetings_columns(conn: sqlite3.Connection) -> None:
+    """Safely add PRD v1.1 columns to pre-existing v1.0 meetings tables."""
+    existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(meetings)").fetchall()}
+    for col_name, col_def in MEETINGS_MIGRATION_COLUMNS:
+        if col_name not in existing_cols:
+            conn.execute(f"ALTER TABLE meetings ADD COLUMN {col_name} {col_def};")
+
+
 def init_db(db_path: Optional[Union[str, Path]] = None) -> None:
     """
-    Initialize database schema (tables, constraints, indexes).
+    Initialize database schema (tables, constraints, indexes) and migrate v1.0 columns.
     Safe to call multiple times (IF NOT EXISTS).
     """
     with get_db_connection(db_path) as conn:
-        for statement in ALL_SCHEMA_STATEMENTS:
+        for statement in TABLE_SCHEMA_STATEMENTS:
             conn.executescript(statement)
+        _migrate_meetings_columns(conn)
+        conn.executescript(CREATE_INDEXES)

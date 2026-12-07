@@ -12,6 +12,7 @@ Implements Jira issue operations through the community mcp-atlassian server:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import uuid
@@ -487,6 +488,20 @@ class JiraIssueService:
             applied_at=timestamp,
         )
 
+    async def _call_update_issue(self, issue_key: str, fields: Dict[str, Any]):
+        """Call jira_update_issue with nested `fields` dict and JSON-string fallback."""
+        res = await self.client.call_tool(
+            "jira_update_issue",
+            {"issue_key": issue_key, "fields": fields},
+        )
+        if not res.success and "valid string" in (res.error_message or ""):
+            # Older mcp-atlassian versions require `fields` serialized as a JSON string.
+            res = await self.client.call_tool(
+                "jira_update_issue",
+                {"issue_key": issue_key, "fields": json.dumps(fields)},
+            )
+        return res
+
     async def _execute_update(
         self,
         plan: ActionMappingPlan,
@@ -496,8 +511,9 @@ class JiraIssueService:
         """Execute update action and verify via read-back."""
         tool_call = plan.tool_calls[0]
         issue_key = plan.issue_key
+        fields = dict(tool_call.arguments.get("fields", {}))
 
-        update_res = await self.client.call_tool(tool_call.tool_name, tool_call.arguments)
+        update_res = await self._call_update_issue(issue_key, fields)
         if not update_res.success:
             err = update_res.error_message or update_res.output_text or "jira_update_issue failed."
             safe_code, _ = classify_error(err)
@@ -685,9 +701,29 @@ class JiraIssueService:
                 applied_at=timestamp,
             )
 
-        # 2. Update issue with 'blocked' label
+        # 2. Merge new labels with existing labels so Jira never wipes prior labels
         label_call = plan.tool_calls[1]
-        label_res = await self.client.call_tool(label_call.tool_name, label_call.arguments)
+        requested_fields = dict(label_call.arguments.get("fields", {}))
+        new_labels = list(requested_fields.get("labels", ["blocked"]))
+
+        current_issue_res = await self.client.call_tool("jira_get_issue", {"issue_key": issue_key})
+        if not current_issue_res.success or current_issue_res.data is None:
+            return JiraActionResult(
+                outcome="failed",
+                action_type="flag_blocker",
+                action_id=action_id,
+                jira_key=issue_key,
+                verified_readback=False,
+                error=f"Could not read the current labels of {issue_key}, so nothing was changed.",
+                details={"safe_error_code": ERR_READBACK_FAILED},
+                applied_at=timestamp,
+            )
+
+        existing_raw = find_first_key(current_issue_res.data, "labels")
+        existing_labels = list(existing_raw) if isinstance(existing_raw, list) else []
+        merged_labels = existing_labels + [lbl for lbl in new_labels if lbl not in existing_labels]
+
+        label_res = await self._call_update_issue(issue_key, {"labels": merged_labels})
         if not label_res.success:
             err = label_res.error_message or "Label update failed."
             safe_code, _ = classify_error(err)
