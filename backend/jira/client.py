@@ -2,15 +2,19 @@
 
 Manages the lifecycle of the community `mcp-atlassian` server via stdio using uvx.
 Enforces that only the 7 approved Jira tools are exposed. No delete tools are ever enabled.
+Supports long-lived session reuse, async locking, and safe broken-pipe reconnection.
 """
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import json
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
+from typing import Any, Callable, Dict, List, Optional, Protocol, runtime_checkable
 
+import anyio
 from mcp import Client, StdioServerParameters
 
 from backend.jira.config import JiraConfig
@@ -27,6 +31,8 @@ ENABLED_JIRA_TOOLS: List[str] = [
     "jira_transition_issue",
     "jira_add_comment",
 ]
+
+READ_ONLY_JIRA_TOOLS = frozenset({"jira_search", "jira_get_issue", "jira_get_transitions"})
 
 MAX_TOOL_RESULT_CHARS: int = 100_000
 MAX_SEARCH_RESULT_CHARS: int = 100_000
@@ -84,13 +90,58 @@ def find_first_key(obj: Any, target_key: str) -> Any:
     return None
 
 
+def _is_connection_error(exc: Exception) -> bool:
+    """True when an MCP call failed because the underlying stdio pipe/stream died."""
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return False
+    if isinstance(
+        exc,
+        (
+            BrokenPipeError,
+            ConnectionError,
+            EOFError,
+            anyio.ClosedResourceError,
+            anyio.BrokenResourceError,
+        ),
+    ):
+        return True
+    msg = str(exc).lower()
+    return any(tok in msg for tok in ("broken pipe", "closed stream", "stream closed", "eof"))
+
+
 class JiraMcpClient:
     """Manages communication with the mcp-atlassian server."""
 
-    def __init__(self, config: JiraConfig, transport: Optional[McpTransportClient] = None):
+    def __init__(
+        self,
+        config: JiraConfig,
+        transport: Optional[McpTransportClient] = None,
+        transport_factory: Optional[Callable[[], Any]] = None,
+    ):
         self.config = config
         self._transport = transport
+        self._transport_factory = transport_factory
         self._client_context: Optional[Any] = None
+        self._lock: Optional[asyncio.Lock] = None
+        self._lock_loop: Optional[asyncio.AbstractEventLoop] = None
+        self.connect_count: int = 0
+
+    @property
+    def is_connected(self) -> bool:
+        """Whether an active transport or pre-configured mock is ready."""
+        return self._transport is not None
+
+    def _get_lock(self) -> asyncio.Lock:
+        """Lazily bind an asyncio.Lock to the active event loop."""
+        loop = asyncio.get_running_loop()
+        if self._lock is None or self._lock_loop is not loop:
+            self._lock = asyncio.Lock()
+            self._lock_loop = loop
+        return self._lock
+
+    def _can_reconnect(self) -> bool:
+        """True if client manages its own connection lifecycle (stdio or transport_factory)."""
+        return self._client_context is not None or self._transport_factory is not None or self._transport is None
 
     def get_server_parameters(self) -> StdioServerParameters:
         """Construct server parameters for spawning mcp-atlassian via uvx."""
@@ -105,19 +156,32 @@ class JiraMcpClient:
         return StdioServerParameters(command="uvx", args=["mcp-atlassian"], env=env)
 
     async def connect(self) -> None:
-        """Establish connection to the live MCP server if transport is not pre-configured."""
+        """Establish connection to the live MCP server once if not already connected."""
         if self._transport is not None:
             return
-        params = self.get_server_parameters()
-        self._client_context = Client(params)
-        self._transport = await self._client_context.__aenter__()
+        async with self._get_lock():
+            if self._transport is not None:
+                return
+            if self._transport_factory is not None:
+                created = self._transport_factory()
+                self._transport = await created if inspect.isawaitable(created) else created
+                self.connect_count += 1
+                return
+            params = self.get_server_parameters()
+            self._client_context = Client(params)
+            self._transport = await self._client_context.__aenter__()
+            self.connect_count += 1
 
     async def disconnect(self) -> None:
         """Gracefully disconnect from the MCP server."""
-        if self._client_context:
-            await self._client_context.__aexit__(None, None, None)
-            self._client_context = None
-            self._transport = None
+        ctx = self._client_context
+        self._client_context = None
+        self._transport = None
+        if ctx:
+            try:
+                await ctx.__aexit__(None, None, None)
+            except Exception as exc:
+                logger.warning("Ignoring error closing Jira MCP transport: %s", exc)
 
     async def __aenter__(self) -> JiraMcpClient:
         await self.connect()
@@ -126,8 +190,34 @@ class JiraMcpClient:
     async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
         await self.disconnect()
 
+    def _format_raw_result(self, tool_name: str, arguments: Dict[str, Any], raw_result: Any) -> McpToolResult:
+        """Normalize MCP CallToolResult into McpToolResult."""
+        output_parts = []
+        is_error = getattr(raw_result, "is_error", False)
+        content = getattr(raw_result, "content", [])
+
+        for item in content:
+            text = getattr(item, "text", "")
+            if text:
+                output_parts.append(text)
+
+        full_text = "\n".join(output_parts)
+        max_chars = MAX_SEARCH_RESULT_CHARS if tool_name == "jira_search" else MAX_TOOL_RESULT_CHARS
+        combined_text = full_text[:max_chars]
+        # Parse JSON before truncation on valid responses so large payloads are not corrupted.
+        parsed_data = parse_json_safely(combined_text if is_error else full_text)
+
+        return McpToolResult(
+            tool_name=tool_name,
+            arguments=arguments,
+            success=not is_error,
+            output_text=combined_text,
+            data=parsed_data if parsed_data else None,
+            error_message=combined_text if is_error else None,
+        )
+
     async def call_tool(self, tool_name: str, arguments: Dict[str, Any]) -> McpToolResult:
-        """Call an MCP tool with tool allowlist validation and result normalization."""
+        """Call an MCP tool with allowlist checks, persistent connection reuse, and safe reconnect."""
         if tool_name not in ENABLED_JIRA_TOOLS:
             return McpToolResult(
                 tool_name=tool_name,
@@ -137,42 +227,33 @@ class JiraMcpClient:
                 error_message=f"Disallowed tool: {tool_name}",
             )
 
-        if self._transport is None:
-            await self.connect()
+        max_attempts = 2 if (tool_name in READ_ONLY_JIRA_TOOLS and self._can_reconnect()) else 1
 
-        try:
-            raw_result = await self._transport.call_tool(tool_name, arguments)
-            
-            # Format text output from MCP Content list
-            output_parts = []
-            is_error = getattr(raw_result, "is_error", False)
-            content = getattr(raw_result, "content", [])
+        for attempt in range(max_attempts):
+            try:
+                if self._transport is None:
+                    await self.connect()
+                raw_result = await self._transport.call_tool(tool_name, arguments)
+                return self._format_raw_result(tool_name, arguments, raw_result)
+            except Exception as exc:
+                if _is_connection_error(exc) and self._can_reconnect():
+                    logger.warning("Jira MCP transport error on '%s': %s. Resetting session.", tool_name, exc)
+                    await self.disconnect()
+                    if attempt + 1 < max_attempts:
+                        continue
+                logger.error("Error executing MCP tool '%s': %s", tool_name, exc)
+                return McpToolResult(
+                    tool_name=tool_name,
+                    arguments=arguments,
+                    success=False,
+                    output_text="",
+                    error_message=str(exc),
+                )
 
-            for item in content:
-                text = getattr(item, "text", "")
-                if text:
-                    output_parts.append(text)
-
-            full_text = "\n".join(output_parts)
-            max_chars = MAX_SEARCH_RESULT_CHARS if tool_name == "jira_search" else MAX_TOOL_RESULT_CHARS
-            combined_text = full_text[:max_chars]
-            # Parse JSON before truncation on valid responses so large payloads are not corrupted.
-            parsed_data = parse_json_safely(combined_text if is_error else full_text)
-
-            return McpToolResult(
-                tool_name=tool_name,
-                arguments=arguments,
-                success=not is_error,
-                output_text=combined_text,
-                data=parsed_data if parsed_data else None,
-                error_message=combined_text if is_error else None,
-            )
-        except Exception as exc:
-            logger.error("Error executing MCP tool '%s': %s", tool_name, exc)
-            return McpToolResult(
-                tool_name=tool_name,
-                arguments=arguments,
-                success=False,
-                output_text="",
-                error_message=str(exc),
-            )
+        return McpToolResult(
+            tool_name=tool_name,
+            arguments=arguments,
+            success=False,
+            output_text="",
+            error_message="Unexpected MCP execution failure.",
+        )
