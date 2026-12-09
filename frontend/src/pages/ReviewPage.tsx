@@ -7,6 +7,7 @@ import {
   Ban,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -14,8 +15,8 @@ import {
   Flag,
   FolderKanban,
   Loader2,
+  MessageSquare,
   Quote,
-  RotateCcw,
   Save,
   ShieldAlert,
   Sparkles,
@@ -23,14 +24,17 @@ import {
 } from 'lucide-react';
 import {
   ACTION_TYPE_LABELS,
-  mockAnalysisService,
-} from '../services/mockAnalysisService';
+  analysisService,
+  MEETING_TYPE_LABELS,
+} from '../services/analysisService';
 import type {
   ActionType,
   AnalysisDetail,
+  JiraIssueOption,
   MockExecutionMode,
+  ProjectRosterMember,
   ProposedAction,
-  ReviewState,
+  TargetStatus,
 } from '../types/analysis';
 
 const ACTION_CATEGORIES: {
@@ -38,9 +42,9 @@ const ACTION_CATEGORIES: {
   heading: string;
   badgeText: string;
 }[] = [
-  { type: 'create_issue', heading: 'Create Issue', badgeText: 'CREATE ISSUE' },
-  { type: 'update_issue', heading: 'Update Issue', badgeText: 'UPDATE ISSUE' },
-  { type: 'transition_issue', heading: 'Transition Issue', badgeText: 'TRANSITION ISSUE' },
+  { type: 'create_issue', heading: 'Create Issue', badgeText: 'CREATE' },
+  { type: 'update_issue', heading: 'Update Issue', badgeText: 'UPDATE' },
+  { type: 'transition_issue', heading: 'Transition Issue', badgeText: 'TRANSITION' },
   { type: 'flag_blocker', heading: 'Flag Blocker', badgeText: 'FLAG BLOCKER' },
 ];
 
@@ -62,6 +66,13 @@ export const ReviewPage: React.FC = () => {
   const [notFound, setNotFound] = useState(!id);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [roster, setRoster] = useState<ProjectRosterMember[]>([]);
+  const [eligibleIssues, setEligibleIssues] = useState<JiraIssueOption[]>([]);
+  const permittedTransitions: TargetStatus[] = useMemo(
+    () => analysisService.getPermittedTransitions(),
+    [],
+  );
+
   // Accordion states
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [droppedExpanded, setDroppedExpanded] = useState(true);
@@ -70,14 +81,16 @@ export const ReviewPage: React.FC = () => {
   const [editingAction, setEditingAction] = useState<ProposedAction | null>(null);
   const [editSummary, setEditSummary] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editBlocker, setEditBlocker] = useState('');
   const [editIssueKey, setEditIssueKey] = useState('');
   const [editAssignee, setEditAssignee] = useState('Unassigned');
-  const [editToStatus, setEditToStatus] = useState('');
+  const [editToStatus, setEditToStatus] = useState<string>('In Progress');
   const [editError, setEditError] = useState<string | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // Apply / Execution state
   const [isApplying, setIsApplying] = useState(false);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [executionMode, setExecutionMode] = useState<MockExecutionMode>('partial');
 
@@ -85,36 +98,63 @@ export const ReviewPage: React.FC = () => {
     if (!id) return;
 
     let ignore = false;
-    mockAnalysisService
-      .getAnalysisById(id)
-      .then((detail) => {
+    let pollTimer: number | undefined;
+
+    const load = async () => {
+      try {
+        const detail = await analysisService.getAnalysisById(id);
         if (ignore) return;
         if (!detail) {
           setNotFound(true);
-        } else {
-          setNotFound(false);
-          setAnalysis(detail);
+          setAnalysis(null);
+          setLoading(false);
+          return;
         }
+        setNotFound(false);
+        setAnalysis(detail);
         setLoadError(null);
         setLoading(false);
-      })
-      .catch((err) => {
+
+        if (detail.status === 'processing') {
+          pollTimer = window.setTimeout(load, 1500);
+        }
+      } catch (err) {
         if (ignore) return;
         setLoadError(err instanceof Error ? err.message : 'Unable to load analysis details.');
         setLoading(false);
-      });
+      }
+    };
+
+    void load();
 
     return () => {
       ignore = true;
+      if (pollTimer !== undefined) window.clearTimeout(pollTimer);
     };
   }, [id]);
 
-  const roster = useMemo(() => mockAnalysisService.getProjectRoster(), []);
-  const eligibleIssues = useMemo(
-    () => mockAnalysisService.getEligibleIssues(analysis?.projectKey),
-    [analysis?.projectKey],
-  );
-  const permittedTransitions = useMemo(() => mockAnalysisService.getPermittedTransitions(), []);
+  useEffect(() => {
+    if (!analysis?.projectKey) return;
+    let ignore = false;
+    Promise.all([
+      analysisService.getProjectRoster(analysis.projectKey),
+      analysisService.getEligibleIssues(analysis.projectKey),
+    ])
+      .then(([r, issues]) => {
+        if (ignore) return;
+        setRoster(r);
+        setEligibleIssues(issues);
+      })
+      .catch(() => {
+        if (!ignore) {
+          setRoster([]);
+          setEligibleIssues([]);
+        }
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [analysis?.projectKey]);
 
   const counts = useMemo(() => {
     const actions = analysis?.actions ?? [];
@@ -123,8 +163,14 @@ export const ReviewPage: React.FC = () => {
       approved: actions.filter((a) => a.reviewState === 'approved').length,
       rejected: actions.filter((a) => a.reviewState === 'rejected').length,
       pending: actions.filter((a) => a.reviewState === 'pending').length,
+      applied: actions.filter((a) => a.reviewState === 'applied').length,
+      failed: actions.filter((a) => a.reviewState === 'failed').length,
     };
   }, [analysis]);
+
+  const allRejected =
+    counts.total > 0 && counts.approved === 0 && counts.pending === 0 && counts.applied === 0;
+  const nothingToDo = counts.total === 0;
 
   const groupedActions = useMemo(() => {
     const actions = analysis?.actions ?? [];
@@ -138,22 +184,26 @@ export const ReviewPage: React.FC = () => {
     setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleReviewState = async (actionId: string, state: ReviewState) => {
-    if (!analysis || isApplying) return;
+  const handleReviewState = async (actionId: string, state: 'approved' | 'rejected') => {
+    if (!analysis || isApplying || actionBusyId) return;
     setApplyError(null);
+    setActionBusyId(actionId);
     try {
-      const updated = await mockAnalysisService.setActionReviewState(analysis.id, actionId, state);
+      const updated = await analysisService.setActionReviewState(analysis.id, actionId, state);
       setAnalysis(updated);
     } catch (err) {
       setApplyError(err instanceof Error ? err.message : 'Could not update review decision.');
+    } finally {
+      setActionBusyId(null);
     }
   };
 
   const openEditDrawer = (action: ProposedAction) => {
-    if (isApplying) return;
+    if (isApplying || action.reviewState === 'applied' || action.reviewState === 'failed') return;
     setEditingAction(action);
     setEditSummary(action.summary);
     setEditDescription(action.description ?? '');
+    setEditBlocker(action.blocker ?? action.description ?? '');
     setEditIssueKey(action.issueKey ?? eligibleIssues[0]?.key ?? '');
     setEditAssignee(action.assignee || 'Unassigned');
     setEditToStatus(action.toStatus ?? permittedTransitions[0] ?? 'In Progress');
@@ -170,21 +220,39 @@ export const ReviewPage: React.FC = () => {
     e.preventDefault();
     if (!analysis || !editingAction || isSavingEdit) return;
 
-    if (!editSummary.trim()) {
+    const trimmedSummary = editSummary.trim();
+    if (!trimmedSummary) {
       setEditError('Issue summary / title is required.');
+      return;
+    }
+    if (
+      (editingAction.actionType === 'create_issue' || editingAction.actionType === 'update_issue') &&
+      trimmedSummary.split(/\s+/).length > 12
+    ) {
+      setEditError('Summary must be at most 12 words (PRD Section 7.1).');
+      return;
+    }
+    if (editingAction.actionType === 'flag_blocker' && !editBlocker.trim()) {
+      setEditError('Blocker reason is required for flag_blocker actions.');
       return;
     }
 
     setIsSavingEdit(true);
     setEditError(null);
     try {
-      const updated = await mockAnalysisService.editProposedAction(analysis.id, editingAction.id, {
-        summary: editSummary.trim(),
+      const updated = await analysisService.editProposedAction(analysis.id, editingAction.id, {
+        summary:
+          editingAction.actionType === 'create_issue' || editingAction.actionType === 'update_issue'
+            ? trimmedSummary
+            : undefined,
         description:
-          editingAction.actionType === 'transition_issue' ? undefined : editDescription.trim(),
+          editingAction.actionType === 'create_issue' || editingAction.actionType === 'update_issue'
+            ? editDescription.trim()
+            : undefined,
         issueKey: editingAction.actionType === 'create_issue' ? undefined : editIssueKey,
         assignee: editAssignee,
         toStatus: editingAction.actionType === 'transition_issue' ? editToStatus : undefined,
+        blocker: editingAction.actionType === 'flag_blocker' ? editBlocker.trim() : undefined,
       });
       setAnalysis(updated);
       setEditingAction(null);
@@ -201,14 +269,17 @@ export const ReviewPage: React.FC = () => {
     setIsApplying(true);
     setApplyError(null);
     try {
-      await mockAnalysisService.applyApprovedActions(analysis.id, executionMode);
+      await analysisService.applyApprovedActions(analysis.id, executionMode);
       navigate(`/analysis/${analysis.id}/results`);
     } catch (err) {
       setApplyError(
         err instanceof Error
           ? err.message
-          : 'Mock execution failed before producing results. Your review decisions were preserved.',
+          : 'Execution failed before producing results. Your review decisions were preserved.',
       );
+      // Re-fetch from backend to recover partial/stored state cleanly
+      const refreshed = await analysisService.getAnalysisById(analysis.id).catch(() => null);
+      if (refreshed) setAnalysis(refreshed);
       setIsApplying(false);
     }
   };
@@ -221,7 +292,7 @@ export const ReviewPage: React.FC = () => {
           Loading proposed Jira actions...
         </h2>
         <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)] mt-1">
-          Retrieving mock analysis {id}
+          Retrieving analysis {id}
         </p>
       </div>
     );
@@ -240,7 +311,7 @@ export const ReviewPage: React.FC = () => {
             </h1>
             <p className="font-body-md text-body-md text-[var(--color-text-secondary)] mt-1">
               {loadError ??
-                `No mock analysis record exists for ID "${id ?? ''}". It may have been cleared or the URL is invalid.`}
+                `No analysis record exists for ID "${id ?? ''}". It may have been cleared or the URL is invalid.`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -262,6 +333,55 @@ export const ReviewPage: React.FC = () => {
     );
   }
 
+  if (analysis.status === 'processing') {
+    return (
+      <div className="w-full max-w-[820px] mx-auto py-16">
+        <div className="p-8 rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] shadow-sm flex flex-col items-center text-center gap-4">
+          <Loader2 className="w-8 h-8 text-[var(--color-brand-plum)] animate-spin" />
+          <div>
+            <h1 className="font-headline-md text-headline-md text-[var(--color-text-primary)]">
+              Analyzing "{analysis.title}"...
+            </h1>
+            <p className="font-body-md text-[var(--color-text-secondary)] mt-1 max-w-md">
+              Extracting proposed Jira actions and validating against open tickets. Fallback models
+              may take up to 30 seconds or longer.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (analysis.status === 'failed') {
+    return (
+      <div className="w-full max-w-[820px] mx-auto py-12">
+        <div className="p-8 rounded-xl bg-[var(--color-status-error-bg)] border border-[var(--color-status-error)]/40 text-[var(--color-status-error-text)] flex flex-col items-start gap-4">
+          <AlertCircle className="w-6 h-6" />
+          <div>
+            <h1 className="font-headline-md text-headline-md">Analysis Failed</h1>
+            <p className="font-body-md mt-1">
+              {analysis.error || 'AI processing failed for this meeting. Nothing was written to Jira.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/history"
+              className="px-4 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-lg"
+            >
+              Return to History
+            </Link>
+            <Link
+              to="/analysis/new"
+              className="px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold"
+            >
+              New Analysis
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full max-w-[1080px] mx-auto py-8 pb-32">
       {/* Top Meeting Context Header Section */}
@@ -273,13 +393,19 @@ export const ReviewPage: React.FC = () => {
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-border-strong)]" />
             <span className="font-mono-sm text-mono-sm text-[var(--color-brand-plum)] bg-[var(--color-surface-container)] px-2 py-0.5 rounded border border-[var(--color-border-default)]">
-              ID: {analysis.id}
+              {MEETING_TYPE_LABELS[analysis.meetingType]}
             </span>
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--color-card)] border border-[var(--color-border-default)] font-mono-sm text-mono-sm text-[var(--color-text-secondary)]">
             <Sparkles className="w-3.5 h-3.5 text-[var(--color-brand-plum)]" aria-hidden="true" />
             <span>Status: {analysis.statusLabel}</span>
+            {analysis.model && (
+              <>
+                <span className="text-[var(--color-text-disabled)]">•</span>
+                <span>{analysis.model}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -290,7 +416,8 @@ export const ReviewPage: React.FC = () => {
               Review proposed changes
             </h1>
             <p className="font-body-md text-body-md text-[var(--color-text-secondary)] mt-1">
-              Verify automated ticket proposals extracted from meeting notes before applying mock Jira updates.
+              Approve, reject, or edit each action before applying to Jira. New tickets are created
+              in the backlog.
             </p>
           </div>
 
@@ -367,7 +494,7 @@ export const ReviewPage: React.FC = () => {
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[var(--color-status-warning)]" aria-hidden="true" />
             <div className="flex flex-col gap-0.5">
               <span className="font-title-md text-body-md font-semibold">
-                Fallback extraction used
+                Fallback model produced this plan
               </span>
               <span className="font-body-sm text-body-sm opacity-90">
                 {analysis.fallbackReason ??
@@ -377,6 +504,31 @@ export const ReviewPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Nothing to do state */}
+      {nothingToDo && (
+        <div className="mb-6 p-8 rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-6 h-6 text-[var(--color-status-success)] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="font-headline-sm text-headline-sm text-[var(--color-text-primary)]">
+                Nothing to do in Jira
+              </h2>
+              <p className="font-body-sm text-[var(--color-text-secondary)] mt-1">
+                No actionable Jira changes were proposed from this meeting. You can still post the
+                meeting minutes to Microsoft Teams.
+              </p>
+            </div>
+          </div>
+          <Link
+            to={`/analysis/${analysis.id}/results`}
+            className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold hover:brightness-105"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>Continue to Post Minutes</span>
+          </Link>
+        </div>
+      )}
 
       {/* Grouped Action Categories */}
       <div className="flex flex-col gap-6">
@@ -414,10 +566,9 @@ export const ReviewPage: React.FC = () => {
                       key={action.id}
                       action={action}
                       badgeText={group.badgeText}
-                      disabled={isApplying}
-                      onApprove={() => handleReviewState(action.id, 'approved')}
-                      onReject={() => handleReviewState(action.id, 'rejected')}
-                      onResetPending={() => handleReviewState(action.id, 'pending')}
+                      disabled={isApplying || actionBusyId === action.id}
+                      onApprove={() => void handleReviewState(action.id, 'approved')}
+                      onReject={() => void handleReviewState(action.id, 'rejected')}
                       onEdit={() => openEditDrawer(action)}
                     />
                   ))}
@@ -427,7 +578,7 @@ export const ReviewPage: React.FC = () => {
           );
         })}
 
-        {/* Dropped by Validation Checks */}
+        {/* Dropped by checks */}
         {analysis.droppedActions.length > 0 && (
           <section className="rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] overflow-hidden shadow-xs">
             <button
@@ -439,7 +590,7 @@ export const ReviewPage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-[var(--color-status-warning)]" aria-hidden="true" />
                 <span className="font-headline-sm text-headline-sm text-[var(--color-text-primary)]">
-                  Dropped by validation ({analysis.droppedActions.length})
+                  Dropped by checks ({analysis.droppedActions.length})
                 </span>
                 <span className="font-mono-sm text-mono-sm px-2 py-0.5 rounded-full bg-[var(--color-status-error-bg)] text-[var(--color-status-error-text)] border border-[var(--color-status-error)]/30">
                   Excluded from execution
@@ -488,17 +639,20 @@ export const ReviewPage: React.FC = () => {
 
       {/* Apply Error Banner */}
       {applyError && (
-        <div className="mt-6 p-4 rounded-xl bg-[var(--color-status-error-bg)] border border-[var(--color-status-error)]/40 text-[var(--color-status-error-text)] flex items-start gap-3">
+        <div
+          role="alert"
+          className="mt-6 p-4 rounded-xl bg-[var(--color-status-error-bg)] border border-[var(--color-status-error)]/40 text-[var(--color-status-error-text)] flex items-start gap-3"
+        >
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <div className="flex-1">
-            <div className="font-title-md font-semibold">Mock Execution Interrupted</div>
+            <div className="font-title-md font-semibold">Execution Error</div>
             <p className="font-body-sm mt-1">{applyError}</p>
           </div>
         </div>
       )}
 
       {/* Dev-only Mock Execution Simulator */}
-      {import.meta.env.DEV && (
+      {analysisService.isMockMode && (
         <div className="mt-6 p-3 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs font-mono-sm">
           <span className="text-[var(--color-text-secondary)]">
             Dev Mock Execution Outcome:
@@ -506,7 +660,7 @@ export const ReviewPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { value: 'partial', label: 'Default (Partial if blocker)' },
+                { value: 'partial', label: 'Default (Partial if >1)' },
                 { value: 'success', label: 'Complete Success' },
                 { value: 'failure', label: 'Complete Failure' },
                 { value: 'error', label: 'Pre-Result Error' },
@@ -548,17 +702,20 @@ export const ReviewPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline font-body-sm text-body-sm text-[var(--color-text-secondary)]">
-              {isApplying
-                ? 'Running mock execution and verification...'
-                : counts.approved > 0
-                  ? `Ready to apply ${counts.approved} approved ${counts.approved === 1 ? 'action' : 'actions'}.`
-                  : 'Approve at least 1 action to apply.'}
-            </span>
+            {(allRejected || nothingToDo || counts.applied > 0) && counts.approved === 0 && (
+              <Link
+                to={`/analysis/${analysis.id}/results`}
+                className="px-4 py-2.5 rounded-lg bg-[var(--color-surface-container)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-lg font-semibold inline-flex items-center gap-2 hover:bg-[var(--color-hover)]"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Post Minutes to Teams</span>
+              </Link>
+            )}
+
             <button
               type="button"
               disabled={counts.approved === 0 || isApplying}
-              onClick={handleApplyApproved}
+              onClick={() => void handleApplyApproved()}
               className={`px-5 py-2.5 rounded-lg font-label-lg text-label-lg font-semibold inline-flex items-center gap-2 transition-all ${
                 counts.approved === 0 || isApplying
                   ? 'bg-[var(--color-surface-container)] border border-[var(--color-border-default)] text-[var(--color-text-disabled)] cursor-not-allowed'
@@ -609,7 +766,7 @@ export const ReviewPage: React.FC = () => {
                   Edit Proposed Action
                 </h2>
                 <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)]">
-                  Saving changes to an approved action resets its status to Pending.
+                  Saving changes to an approved action clears its approval and requires explicit reapproval.
                 </p>
               </div>
               <button
@@ -624,7 +781,7 @@ export const ReviewPage: React.FC = () => {
 
             <form
               id="edit-action-form"
-              onSubmit={handleSaveEdit}
+              onSubmit={(e) => void handleSaveEdit(e)}
               className="p-6 overflow-y-auto flex-1 flex flex-col gap-4"
             >
               {editingAction.actionType !== 'create_issue' && (
@@ -635,55 +792,81 @@ export const ReviewPage: React.FC = () => {
                   >
                     Existing Jira Issue Key
                   </label>
-                  <select
-                    id="edit-issue-key"
-                    value={editIssueKey}
-                    onChange={(e) => setEditIssueKey(e.target.value)}
-                    className="w-full h-10 px-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono-md text-mono-md focus:outline-none focus:border-[var(--color-brand-plum)]"
-                  >
-                    {eligibleIssues.map((issue) => (
-                      <option key={issue.key} value={issue.key}>
-                        {issue.key} — {issue.summary}
-                      </option>
-                    ))}
-                  </select>
+                  {eligibleIssues.length > 0 ? (
+                    <select
+                      id="edit-issue-key"
+                      value={editIssueKey}
+                      onChange={(e) => setEditIssueKey(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono-md text-mono-md focus:outline-none focus:border-[var(--color-brand-plum)]"
+                    >
+                      {eligibleIssues.map((issue) => (
+                        <option key={issue.key} value={issue.key}>
+                          {issue.key} — {issue.summary}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-mono-sm text-xs text-[var(--color-text-secondary)]">
+                      {editIssueKey || 'No open-ticket list endpoint available'} (Ticket dropdown
+                      requires backend open-tickets endpoint)
+                    </div>
+                  )}
                 </div>
               )}
 
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="edit-summary"
-                  className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)]"
-                >
-                  Issue Title / Summary
-                </label>
-                <input
-                  id="edit-summary"
-                  type="text"
-                  value={editSummary}
-                  onChange={(e) => {
-                    setEditSummary(e.target.value);
-                    if (editError) setEditError(null);
-                  }}
-                  className="w-full h-10 px-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-body-md text-body-md focus:outline-none focus:border-[var(--color-brand-plum)]"
-                />
-              </div>
+              {(editingAction.actionType === 'create_issue' ||
+                editingAction.actionType === 'update_issue') && (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="edit-summary"
+                      className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)]"
+                    >
+                      Issue Title / Summary (max 12 words)
+                    </label>
+                    <input
+                      id="edit-summary"
+                      type="text"
+                      value={editSummary}
+                      onChange={(e) => {
+                        setEditSummary(e.target.value);
+                        if (editError) setEditError(null);
+                      }}
+                      className="w-full h-10 px-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-body-md text-body-md focus:outline-none focus:border-[var(--color-brand-plum)]"
+                    />
+                  </div>
 
-              {editingAction.actionType !== 'transition_issue' && (
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="edit-description"
+                      className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)]"
+                    >
+                      Description
+                    </label>
+                    <textarea
+                      id="edit-description"
+                      rows={3}
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="w-full p-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-body-md text-body-md focus:outline-none focus:border-[var(--color-brand-plum)] resize-y"
+                    />
+                  </div>
+                </>
+              )}
+
+              {editingAction.actionType === 'flag_blocker' && (
                 <div className="flex flex-col gap-1.5">
                   <label
-                    htmlFor="edit-description"
+                    htmlFor="edit-blocker"
                     className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)]"
                   >
-                    {editingAction.actionType === 'flag_blocker'
-                      ? 'Blocker Reason / Modification'
-                      : 'Proposed Description / Modification'}
+                    Blocker Reason
                   </label>
                   <textarea
-                    id="edit-description"
+                    id="edit-blocker"
                     rows={3}
-                    value={editDescription}
-                    onChange={(e) => setEditDescription(e.target.value)}
+                    value={editBlocker}
+                    onChange={(e) => setEditBlocker(e.target.value)}
                     className="w-full p-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-body-md text-body-md focus:outline-none focus:border-[var(--color-brand-plum)] resize-y"
                   />
                 </div>
@@ -695,7 +878,7 @@ export const ReviewPage: React.FC = () => {
                     htmlFor="edit-status"
                     className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)]"
                   >
-                    Target Status Transition ({editingAction.fromStatus ?? 'Current'} →)
+                    Target Status ({editingAction.fromStatus ?? 'Current'} →)
                   </label>
                   <select
                     id="edit-status"
@@ -717,21 +900,27 @@ export const ReviewPage: React.FC = () => {
                   htmlFor="edit-assignee"
                   className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)]"
                 >
-                  Proposed Assignee
+                  Assignee
                 </label>
-                <select
-                  id="edit-assignee"
-                  value={editAssignee}
-                  onChange={(e) => setEditAssignee(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-body-md text-body-md focus:outline-none focus:border-[var(--color-brand-plum)]"
-                >
-                  {roster.map((member) => (
-                    <option key={member.id} value={member.name}>
-                      {member.name}
-                      {member.name !== 'Unassigned' ? ` (${member.role})` : ''}
-                    </option>
-                  ))}
-                </select>
+                {roster.length > 0 ? (
+                  <select
+                    id="edit-assignee"
+                    value={editAssignee}
+                    onChange={(e) => setEditAssignee(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-body-md text-body-md focus:outline-none focus:border-[var(--color-brand-plum)]"
+                  >
+                    {roster.map((member) => (
+                      <option key={member.id} value={member.name}>
+                        {member.name}
+                        {member.name !== 'Unassigned' ? ` (${member.role})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-mono-sm text-xs text-[var(--color-text-secondary)]">
+                    Current: {editAssignee} (Roster dropdown requires backend roster endpoint)
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -769,7 +958,7 @@ export const ReviewPage: React.FC = () => {
                 <Save className="w-4 h-4" />
                 <span>
                   {editingAction.reviewState === 'approved'
-                    ? 'Save Changes & Reset to Pending'
+                    ? 'Save & Clear Approval'
                     : 'Save Changes'}
                 </span>
               </button>
@@ -787,7 +976,6 @@ interface ActionReviewCardProps {
   disabled: boolean;
   onApprove: () => void;
   onReject: () => void;
-  onResetPending: () => void;
   onEdit: () => void;
 }
 
@@ -797,11 +985,12 @@ const ActionReviewCard: React.FC<ActionReviewCardProps> = ({
   disabled,
   onApprove,
   onReject,
-  onResetPending,
   onEdit,
 }) => {
   const isApproved = action.reviewState === 'approved';
   const isRejected = action.reviewState === 'rejected';
+  const isExecuted = action.reviewState === 'applied' || action.reviewState === 'failed';
+  const isUnassigned = !action.assignee || action.assignee === 'Unassigned';
 
   const cardBorder = isApproved
     ? 'border-[var(--color-status-success)]/60'
@@ -813,7 +1002,6 @@ const ActionReviewCard: React.FC<ActionReviewCardProps> = ({
     <article
       className={`rounded-xl bg-[var(--color-card)] border p-5 flex flex-col gap-4 transition-all shadow-xs ${cardBorder}`}
     >
-      {/* Top Row: Type, Issue Key (where applicable), Assignee, Review State */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -832,98 +1020,45 @@ const ActionReviewCard: React.FC<ActionReviewCardProps> = ({
             </span>
           )}
 
-          <div className="flex items-center gap-1.5 bg-[var(--color-surface-subtle)] px-2 py-0.5 rounded-md border border-[var(--color-border-subtle)]">
-            <span className="w-4 h-4 rounded-full bg-[var(--color-brand-plum)] text-white font-mono-sm text-[9px] flex items-center justify-center font-bold">
-              {getInitials(action.assignee)}
+          {isUnassigned ? (
+            <span className="px-2 py-0.5 rounded-md bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-text)] border border-[var(--color-status-warning)]/30 font-mono-sm text-xs">
+              Unassigned
             </span>
-            <span className="font-body-sm text-body-sm text-[var(--color-text-primary)]">
-              {action.assignee || 'Unassigned'}
-            </span>
-          </div>
+          ) : (
+            <div className="flex items-center gap-1.5 bg-[var(--color-surface-subtle)] px-2 py-0.5 rounded-md border border-[var(--color-border-subtle)]">
+              <span className="w-4 h-4 rounded-full bg-[var(--color-brand-plum)] text-white font-mono-sm text-[9px] flex items-center justify-center font-bold">
+                {getInitials(action.assignee)}
+              </span>
+              <span className="font-body-sm text-body-sm text-[var(--color-text-primary)]">
+                {action.assignee}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Review State Badge */}
         <div
-          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-label-sm text-label-sm font-medium ${
-            isApproved
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-label-sm text-label-sm font-medium capitalize ${
+            isApproved || action.reviewState === 'applied'
               ? 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success)]/30'
-              : isRejected
+              : isRejected || action.reviewState === 'failed'
                 ? 'bg-[var(--color-status-error-bg)] text-[var(--color-status-error-text)] border-[var(--color-status-error)]/30'
                 : 'bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-text)] border-[var(--color-status-warning)]/30'
           }`}
         >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              isApproved
-                ? 'bg-[var(--color-status-success)]'
-                : isRejected
-                  ? 'bg-[var(--color-status-error)]'
-                  : 'bg-[var(--color-status-warning)]'
-            }`}
-          />
-          <span>
-            {isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
-          </span>
+          <span>{action.reviewState}</span>
         </div>
       </div>
 
       {/* Issue Summary */}
       <div className="flex flex-col gap-1">
         <span className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)]">
-          {action.actionType === 'create_issue' ? 'Proposed Issue Title' : 'Issue Summary'}
+          {action.actionType === 'create_issue' ? 'Proposed Backlog Task' : 'Issue Summary'}
         </span>
         <h3 className="font-title-md text-title-md text-[var(--color-text-primary)]">
           {action.summary}
         </h3>
       </div>
-
-      {/* Action-Specific Details */}
-      {action.actionType === 'create_issue' && (
-        <div className="bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] rounded-lg p-3 flex flex-col gap-1.5">
-          <div className="font-mono-sm text-mono-sm text-[var(--color-text-secondary)] flex flex-wrap gap-x-3 gap-y-1">
-            <span>
-              Type: <strong className="text-[var(--color-text-primary)]">{action.issueType ?? 'Task'}</strong>
-            </span>
-            <span>•</span>
-            <span>
-              Assignee: <strong className="text-[var(--color-text-primary)]">{action.assignee}</strong>
-            </span>
-          </div>
-          {action.description && (
-            <p className="font-body-sm text-body-sm text-[var(--color-text-primary)]">
-              {action.description}
-            </p>
-          )}
-        </div>
-      )}
-
-      {action.actionType === 'update_issue' && (
-        <div className="bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] rounded-lg p-3 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2 font-mono-sm text-mono-sm">
-            <span className="text-[var(--color-text-secondary)] uppercase">Assignee:</span>
-            {action.previousAssignee && action.previousAssignee !== action.assignee ? (
-              <>
-                <span className="line-through text-[var(--color-status-error-text)] bg-[var(--color-status-error-bg)] px-2 py-0.5 rounded">
-                  {action.previousAssignee}
-                </span>
-                <ArrowRight className="w-3.5 h-3.5 text-[var(--color-brand-plum)]" />
-                <span className="text-[var(--color-status-success-text)] bg-[var(--color-status-success-bg)] px-2 py-0.5 rounded font-semibold">
-                  {action.assignee}
-                </span>
-              </>
-            ) : (
-              <span className="text-[var(--color-text-primary)] font-semibold">
-                {action.assignee}
-              </span>
-            )}
-          </div>
-          {action.description && (
-            <p className="font-body-sm text-body-sm text-[var(--color-text-primary)]">
-              {action.description}
-            </p>
-          )}
-        </div>
-      )}
 
       {action.actionType === 'transition_issue' && (
         <div className="bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] rounded-lg p-3 flex flex-wrap items-center gap-3">
@@ -932,7 +1067,7 @@ const ActionReviewCard: React.FC<ActionReviewCardProps> = ({
           </span>
           <div className="flex items-center gap-2 font-mono-md text-mono-md">
             <span className="text-[var(--color-text-secondary)] bg-[var(--color-card)] px-2.5 py-0.5 rounded border border-[var(--color-border-default)]">
-              {action.fromStatus ?? 'To Do'}
+              {action.fromStatus ?? 'Current'}
             </span>
             <ArrowRight className="w-4 h-4 text-[var(--color-brand-plum)]" />
             <span className="text-[var(--color-primary-accent-text)] bg-[var(--color-primary-accent)] px-2.5 py-0.5 rounded font-semibold">
@@ -947,10 +1082,10 @@ const ActionReviewCard: React.FC<ActionReviewCardProps> = ({
           <Flag className="w-4 h-4 text-[var(--color-status-warning)] shrink-0 mt-0.5" aria-hidden="true" />
           <div className="flex flex-col gap-0.5">
             <span className="font-mono-sm text-mono-sm text-[var(--color-status-warning-text)] font-semibold uppercase">
-              Blocker Note
+              Blocker Reason
             </span>
             <span className="font-body-md text-body-md text-[var(--color-text-primary)]">
-              {action.description ?? 'Blocked pending external dependency.'}
+              {action.blocker ?? action.description ?? 'Blocked pending dependency.'}
             </span>
           </div>
         </div>
@@ -960,7 +1095,7 @@ const ActionReviewCard: React.FC<ActionReviewCardProps> = ({
       <div className="bg-[var(--color-surface-subtle)] border-l-2 border-[var(--color-brand-plum)] p-3 rounded-r-lg flex items-start gap-2">
         <Quote className="w-4 h-4 text-[var(--color-brand-plum)] shrink-0 mt-0.5" aria-hidden="true" />
         <blockquote className="font-body-sm text-body-sm italic text-[var(--color-text-secondary)]">
-          {action.evidence}
+          “{action.evidence}”
         </blockquote>
       </div>
 
@@ -971,62 +1106,54 @@ const ActionReviewCard: React.FC<ActionReviewCardProps> = ({
             ? 'Included in Apply Approved batch'
             : isRejected
               ? 'Excluded from execution'
-              : 'Awaiting human decision'}
+              : isExecuted
+                ? `Already ${action.reviewState}`
+                : 'Awaiting human decision'}
         </span>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onEdit}
-            className="px-3 py-1.5 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-hover)] font-label-lg text-label-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Edit</span>
-          </button>
-
-          {action.reviewState !== 'pending' && (
+        {!isExecuted && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={disabled}
-              onClick={onResetPending}
-              className="px-3 py-1.5 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-card)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-hover)] font-label-lg text-label-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              onClick={onEdit}
+              className="px-3 py-1.5 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-hover)] font-label-lg text-label-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset</span>
+              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Edit</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onReject}
-            aria-pressed={isRejected}
-            className={`px-3 py-1.5 rounded-lg border font-label-lg text-label-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
-              isRejected
-                ? 'bg-[var(--color-status-error-bg)] border-[var(--color-status-error)] text-[var(--color-status-error-text)] font-semibold'
-                : 'bg-[var(--color-card)] border-[var(--color-border-default)] text-[var(--color-status-error)] hover:bg-[var(--color-status-error-bg)]'
-            }`}
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Reject</span>
-          </button>
+            <button
+              type="button"
+              disabled={disabled || isRejected}
+              onClick={onReject}
+              aria-pressed={isRejected}
+              className={`px-3 py-1.5 rounded-lg border font-label-lg text-label-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                isRejected
+                  ? 'bg-[var(--color-status-error-bg)] border-[var(--color-status-error)] text-[var(--color-status-error-text)] font-semibold'
+                  : 'bg-[var(--color-card)] border-[var(--color-border-default)] text-[var(--color-status-error)] hover:bg-[var(--color-status-error-bg)]'
+              }`}
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isRejected ? 'Rejected' : 'Reject'}</span>
+            </button>
 
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onApprove}
-            aria-pressed={isApproved}
-            className={`px-3.5 py-1.5 rounded-lg font-label-lg text-label-lg font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${
-              isApproved
-                ? 'bg-[var(--color-status-success)] text-white shadow-xs'
-                : 'bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] hover:brightness-105'
-            }`}
-          >
-            <Check className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{isApproved ? 'Approved' : 'Approve'}</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={disabled || isApproved}
+              onClick={onApprove}
+              aria-pressed={isApproved}
+              className={`px-3.5 py-1.5 rounded-lg font-label-lg text-label-lg font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${
+                isApproved
+                  ? 'bg-[var(--color-status-success)] text-white shadow-xs'
+                  : 'bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] hover:brightness-105'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isApproved ? 'Approved' : 'Approve'}</span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );

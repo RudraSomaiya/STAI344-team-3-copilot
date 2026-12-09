@@ -1,14 +1,50 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, PlusCircle, History, Settings, X, AlertCircle } from 'lucide-react';
+import { Home, PlusCircle, History, Settings, X } from 'lucide-react';
+import { analysisService } from '../services/analysisService';
+import type { ServiceHealthState, ShellConnectionStatus } from '../types/analysis';
 
 interface SidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
 }
 
+function getDotColor(state: ServiceHealthState): string {
+  switch (state) {
+    case 'connected':
+      return 'bg-[var(--color-status-success)]';
+    case 'expired':
+      return 'bg-[var(--color-status-warning)]';
+    case 'disconnected':
+      return 'bg-[var(--color-status-error)]';
+    case 'unknown':
+    default:
+      return 'bg-[var(--color-connection-dot)]';
+  }
+}
+
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => {
   const location = useLocation();
+  const [status, setStatus] = useState<ShellConnectionStatus | null>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    const loadStatus = () => {
+      analysisService
+        .getShellConnectionStatus()
+        .then((next) => {
+          if (!ignore) setStatus(next);
+        })
+        .catch(() => {
+          // Connection status failures must not crash the shell
+        });
+    };
+
+    loadStatus();
+    return () => {
+      ignore = true;
+    };
+  }, [location.pathname]);
 
   // Navigation items: exactly Home, New Analysis, History, and Settings
   const navItems = [
@@ -38,6 +74,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
       isActive: location.pathname === '/settings',
     },
   ];
+
+  const connectionRows: { name: string; state: ServiceHealthState; label: string }[] = status
+    ? [
+        { name: 'Jira', state: status.jiraStatus, label: status.jiraLabel },
+        { name: 'Wispr Flow', state: status.wisprStatus, label: status.wisprLabel },
+        { name: 'Teams', state: status.teamsStatus, label: status.teamsLabel },
+      ]
+    : [
+        { name: 'Jira', state: 'unknown', label: 'Checking...' },
+        { name: 'Wispr Flow', state: 'unknown', label: 'Checking...' },
+        { name: 'Teams', state: 'unknown', label: 'Checking...' },
+      ];
 
   const sidebarContent = (
     <div className="h-full flex flex-col justify-between py-6 px-4">
@@ -89,17 +137,39 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
         </nav>
       </div>
 
-      {/* Jira Connection Status Area (Clearly labeled mock / unconfirmed status) */}
-      <div className="bg-[var(--color-surface-container)] border border-[var(--color-border-subtle)] rounded-xl p-4 shadow-sm">
-        <div className="flex items-center gap-2 mb-1.5">
-          <span className="w-2 h-2 rounded-full bg-[var(--color-connection-dot)] shrink-0 animate-pulse" />
+      {/* Connection Status Area: Jira, Wispr Flow, and Microsoft Teams */}
+      <div
+        className="bg-[var(--color-surface-container)] border border-[var(--color-border-subtle)] rounded-xl p-3.5 shadow-sm flex flex-col gap-2"
+        aria-label="Integration connection status"
+      >
+        <div className="flex items-center justify-between">
           <span className="font-label-sm text-label-sm text-[var(--color-text-primary)] font-semibold uppercase tracking-wider">
-            Jira Status: Mock
+            Connections
           </span>
+          {analysisService.isMockMode && (
+            <span className="px-1.5 py-0.5 rounded bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-mono-sm text-[10px] text-[var(--color-text-secondary)] uppercase">
+              Mock
+            </span>
+          )}
         </div>
-        <div className="flex items-start gap-1.5 text-[var(--color-text-secondary)] font-mono-sm text-mono-sm">
-          <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[var(--color-connection-dot)]" aria-hidden="true" />
-          <span className="truncate">Unverified backend (mock)</span>
+
+        <div className="flex flex-col gap-1.5">
+          {connectionRows.map((row) => (
+            <div key={row.name} className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${getDotColor(row.state)}`} />
+                <span className="font-label-sm text-[var(--color-text-primary)] font-medium">
+                  {row.name}
+                </span>
+              </div>
+              <span
+                className="font-mono-sm text-[11px] text-[var(--color-text-secondary)] truncate max-w-[110px]"
+                title={row.label}
+              >
+                {row.label}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus,
@@ -13,10 +13,8 @@ import {
   FolderKanban,
   Check,
 } from 'lucide-react';
-import {
-  mockAnalysisService,
-  type MockViewVariant,
-} from '../services/mockAnalysisService';
+import { analysisService, MEETING_TYPE_LABELS } from '../services/analysisService';
+import type { MockViewVariant } from '../services/mockAnalysisService';
 import type { RecentAnalysis } from '../types/analysis';
 
 export const HomePage: React.FC = () => {
@@ -25,11 +23,38 @@ export const HomePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [viewVariant, setViewVariant] = useState<MockViewVariant>('default');
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryNotice, setRetryNotice] = useState<string | null>(null);
+
+  const loadAnalyses = useCallback(
+    (variant: MockViewVariant) => {
+      setLoading(true);
+      setError(null);
+      const promise = analysisService.isMockMode
+        ? analysisService.getRecentAnalyses(variant)
+        : analysisService.getRecentAnalyses();
+
+      return promise
+        .then((data) => {
+          setAnalyses(data);
+          setError(null);
+        })
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : 'Failed to load analyses.');
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    },
+    [],
+  );
 
   useEffect(() => {
     let ignore = false;
-    mockAnalysisService
-      .getRecentAnalyses(viewVariant)
+    const promise = analysisService.isMockMode
+      ? analysisService.getRecentAnalyses(viewVariant)
+      : analysisService.getRecentAnalyses();
+
+    promise
       .then((data) => {
         if (!ignore) {
           setAnalyses(data);
@@ -56,12 +81,14 @@ export const HomePage: React.FC = () => {
   };
 
   const handleRetryFailed = async (id: string) => {
+    if (retryingId) return;
     setRetryingId(id);
+    setRetryNotice(null);
     try {
-      const updated = await mockAnalysisService.retryAnalysis(id);
+      const updated = await analysisService.retryAnalysis(id);
       setAnalyses((prev) => prev.map((item) => (item.id === id ? updated : item)));
     } catch (err) {
-      console.error(err);
+      setRetryNotice(err instanceof Error ? err.message : 'Unable to retry analysis.');
     } finally {
       setRetryingId(null);
     }
@@ -73,8 +100,8 @@ export const HomePage: React.FC = () => {
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--color-border-subtle)]">
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--color-surface-container)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] font-mono-sm text-mono-sm mb-3">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-connection-dot)]" />
-            <span>v1.0 Core Engine</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary-accent)]" />
+            <span>Jira Copilot</span>
             <span className="text-[var(--color-text-disabled)]">/</span>
             <span className="text-[var(--color-text-primary)] font-medium">Human-in-the-Loop</span>
           </div>
@@ -82,8 +109,8 @@ export const HomePage: React.FC = () => {
             From meeting notes to Jira actions.
           </h1>
           <p className="font-body-lg text-body-lg text-[var(--color-text-secondary)] mt-2 max-w-xl">
-            Jira Copilot extracts proposed sprint changes and issue updates from meeting notes and
-            transcripts for human review before updating Jira.
+            Import notes from Wispr Flow or paste a transcript, review AI-proposed Jira changes,
+            apply approved updates, and post minutes to Microsoft Teams.
           </p>
         </div>
 
@@ -98,20 +125,19 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Small, Elegant Workflow Strip (3 steps, compact, refined) */}
+      {/* Compact 3-Step Workflow Strip */}
       <section className="mt-8 mb-10">
-        <div className="w-full bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] rounded-xl p-2 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2">
-          {/* Step 1 */}
-          <div className="flex-1 flex items-center gap-3.5 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
+        <div className="w-full bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] rounded-xl p-2 shadow-sm grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-2">
+          <div className="min-w-0 flex items-center gap-3 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
             <div className="w-8 h-8 rounded-lg bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div className="min-w-0">
-              <div className="font-title-md text-body-md text-[var(--color-text-primary)] font-medium">
+            <div className="min-w-0 flex-1">
+              <div className="font-title-md text-body-md text-[var(--color-text-primary)] font-medium truncate">
                 1. Submit notes
               </div>
               <div className="font-body-sm text-body-sm text-[var(--color-text-secondary)] truncate">
-                Paste transcripts or upload .txt docs
+                Wispr Flow, paste, or .txt upload
               </div>
             </div>
           </div>
@@ -120,20 +146,19 @@ export const HomePage: React.FC = () => {
             <ArrowRight className="w-4 h-4" />
           </div>
 
-          {/* Step 2 */}
-          <div className="flex-1 flex items-center gap-3.5 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
+          <div className="min-w-0 flex items-center gap-3 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
             <div className="w-8 h-8 rounded-lg bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] flex items-center justify-center shrink-0">
               <Brain className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="font-title-md text-body-md text-[var(--color-text-primary)] flex items-center gap-2 font-medium">
-                <span>2. Review proposals</span>
-                <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] border border-[var(--color-border-subtle)] font-semibold">
-                  AI validates
+                <span className="truncate">2. Review proposals</span>
+                <span className="shrink-0 whitespace-nowrap inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] border border-[var(--color-border-subtle)] font-semibold">
+                  Code checks
                 </span>
               </div>
               <div className="font-body-sm text-body-sm text-[var(--color-text-secondary)] truncate">
-                Deterministic schema sanity checks
+                Approve, reject, or edit actions
               </div>
             </div>
           </div>
@@ -142,20 +167,19 @@ export const HomePage: React.FC = () => {
             <ArrowRight className="w-4 h-4" />
           </div>
 
-          {/* Step 3 */}
-          <div className="flex-1 flex items-center gap-3.5 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
+          <div className="min-w-0 flex items-center gap-3 px-4 py-3 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-subtle)] shadow-xs">
             <div className="w-8 h-8 rounded-lg bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] flex items-center justify-center shrink-0">
               <Check className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="font-title-md text-body-md text-[var(--color-text-primary)] flex items-center gap-2 font-medium">
-                <span>3. Apply approved</span>
-                <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[var(--color-surface-container)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] font-semibold">
+                <span className="truncate">3. Apply &amp; post</span>
+                <span className="shrink-0 whitespace-nowrap inline-flex px-1.5 py-0.5 rounded text-[10px] uppercase font-mono-sm bg-[var(--color-surface-container)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] font-semibold">
                   Humans decide
                 </span>
               </div>
               <div className="font-body-sm text-body-sm text-[var(--color-text-secondary)] truncate">
-                Push approved actions to Jira
+                Jira writes &amp; Teams minutes
               </div>
             </div>
           </div>
@@ -176,8 +200,8 @@ export const HomePage: React.FC = () => {
             )}
           </div>
 
-          {/* Test harness toolbar to review mock variants */}
-          {import.meta.env.DEV && (
+          {/* Dev-only mock view switcher (never shown in real API or production mode) */}
+          {analysisService.isMockMode && (
             <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] text-xs font-mono-sm">
               <span className="px-2 text-[var(--color-text-secondary)]">Mock view:</span>
               {(['default', 'loading', 'empty', 'error'] as MockViewVariant[]).map((variant) => (
@@ -198,6 +222,16 @@ export const HomePage: React.FC = () => {
           )}
         </div>
 
+        {retryNotice && (
+          <div
+            role="alert"
+            className="mb-4 p-4 rounded-xl bg-[var(--color-status-error-bg)] border border-[var(--color-status-error)]/30 text-[var(--color-status-error-text)] font-body-sm flex items-start gap-2.5"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{retryNotice}</span>
+          </div>
+        )}
+
         {/* Loading State */}
         {loading && (
           <div className="p-12 rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] flex flex-col items-center justify-center text-center shadow-sm">
@@ -206,7 +240,7 @@ export const HomePage: React.FC = () => {
               Loading recent analyses...
             </div>
             <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)] mt-1">
-              Simulating mock data retrieval
+              {analysisService.isMockMode ? 'Loading mock meeting records' : 'Fetching analyses from backend'}
             </p>
           </div>
         )}
@@ -221,11 +255,17 @@ export const HomePage: React.FC = () => {
                 <p className="font-body-sm mt-1">{error}</p>
                 <button
                   type="button"
-                  onClick={() => handleVariantChange('default')}
-                  className="mt-4 px-3 py-1.5 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-lg text-label-lg hover:bg-[var(--color-hover)] transition-colors inline-flex items-center gap-1.5"
+                  onClick={() => {
+                    if (analysisService.isMockMode && viewVariant !== 'default') {
+                      handleVariantChange('default');
+                    } else {
+                      void loadAnalyses(viewVariant);
+                    }
+                  }}
+                  className="mt-4 px-3 py-1.5 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-lg text-label-lg hover:bg-[var(--color-hover)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
-                  <span>Reset to standard mock data</span>
+                  <span>Retry</span>
                 </button>
               </div>
             </div>
@@ -242,7 +282,7 @@ export const HomePage: React.FC = () => {
               No recent meeting analyses
             </h3>
             <p className="font-body-md text-body-md text-[var(--color-text-secondary)] mt-1 max-w-md">
-              Start by pasting meeting notes or uploading a .txt transcript to generate your first Jira action plan.
+              Import a meeting from Wispr Flow, paste notes, or upload a .txt transcript to generate your first Jira action plan.
             </p>
             <Link
               to="/analysis/new"
@@ -257,7 +297,7 @@ export const HomePage: React.FC = () => {
         {/* Analyses Cards List */}
         {!loading && !error && analyses.length > 0 && (
           <div className="grid grid-cols-1 gap-3">
-            {analyses.map((item) => {
+            {analyses.slice(0, 6).map((item) => {
               const isRetrying = retryingId === item.id;
 
               return (
@@ -274,14 +314,15 @@ export const HomePage: React.FC = () => {
 
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2.5 mb-1">
-                          <span className="font-mono-md text-mono-md px-2 py-0.5 rounded bg-[var(--color-surface-container)] text-[var(--color-text-primary)] font-medium border border-[var(--color-border-subtle)]">
-                            {item.projectKey}
-                          </span>
+                          {item.projectKey && (
+                            <span className="font-mono-md text-mono-md px-2 py-0.5 rounded bg-[var(--color-surface-container)] text-[var(--color-text-primary)] font-medium border border-[var(--color-border-subtle)]">
+                              {item.projectKey}
+                            </span>
+                          )}
                           <h3 className="font-title-md text-title-md text-[var(--color-text-primary)] font-semibold truncate">
                             {item.title}
                           </h3>
 
-                          {/* Status Badges */}
                           {item.status === 'ready' && (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] font-semibold">
                               <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-status-success)]" />
@@ -306,32 +347,28 @@ export const HomePage: React.FC = () => {
                           {item.status === 'failed' && (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-label-sm text-label-sm bg-[var(--color-status-error-bg)] text-[var(--color-status-error-text)] font-medium">
                               <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-status-error)]" />
-                              Analysis Failed
+                              Failed
                             </span>
                           )}
                         </div>
 
                         {/* Secondary metadata row */}
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-body-sm text-body-sm text-[var(--color-text-secondary)]">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-body-sm text-body-sm text-[var(--color-text-secondary)]">
                           <span className="flex items-center gap-1">
                             <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                            {item.date} • {item.time} ({item.transcriptLengthDesc})
+                            {item.date}
+                            {item.time ? ` • ${item.time}` : ''}
                           </span>
+                          <span className="text-[var(--color-text-disabled)]">•</span>
+                          <span>{MEETING_TYPE_LABELS[item.meetingType]}</span>
+                          <span className="text-[var(--color-text-disabled)]">•</span>
+                          <span>{item.source === 'wispr_flow' ? 'Wispr Flow' : 'Manual'}</span>
 
                           {item.warningNote && (
                             <>
                               <span className="text-[var(--color-text-disabled)]">•</span>
-                              <span className="text-[var(--color-status-error)] font-medium flex items-center gap-1">
+                              <span className="text-[var(--color-status-error)] font-medium">
                                 {item.warningNote}
-                              </span>
-                            </>
-                          )}
-
-                          {item.processingNote && (
-                            <>
-                              <span className="text-[var(--color-text-disabled)]">•</span>
-                              <span className="text-[var(--color-brand-plum)] font-medium">
-                                {item.processingNote}
                               </span>
                             </>
                           )}
@@ -359,9 +396,9 @@ export const HomePage: React.FC = () => {
 
                     {/* Right Contextual Action Button */}
                     <div className="flex items-center justify-end gap-2 shrink-0 pt-2 lg:pt-0">
-                      {item.status === 'ready' && item.reviewRoute && (
+                      {item.status === 'ready' && (
                         <Link
-                          to={item.reviewRoute}
+                          to={`/analysis/${item.id}/review`}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-semibold font-label-lg text-label-lg shadow-sm hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
                         >
                           <span>Review Proposals</span>
@@ -370,26 +407,21 @@ export const HomePage: React.FC = () => {
                       )}
 
                       {item.status === 'processing' && (
-                        <div className="w-48 flex flex-col gap-1.5">
-                          <div className="flex items-center justify-between text-xs font-mono-sm text-[var(--color-text-secondary)]">
-                            <span>Processing AST</span>
-                            <span>{item.processingPercent}%</span>
-                          </div>
-                          <div className="w-full bg-[var(--color-surface-container)] h-1.5 rounded-full overflow-hidden border border-[var(--color-border-subtle)]">
-                            <div
-                              className="bg-[var(--color-brand-plum)] h-full rounded-full transition-all duration-500"
-                              style={{ width: `${item.processingPercent}%` }}
-                            />
-                          </div>
-                        </div>
+                        <Link
+                          to={`/analysis/${item.id}/review`}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--color-surface-container)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] hover:bg-[var(--color-hover)] font-label-lg text-label-lg transition-colors"
+                        >
+                          <Loader2 className="w-4 h-4 text-[var(--color-brand-plum)] animate-spin" />
+                          <span>Track Progress</span>
+                        </Link>
                       )}
 
-                      {item.status === 'applied' && item.resultsRoute && (
+                      {item.status === 'applied' && (
                         <Link
-                          to={item.resultsRoute}
+                          to={`/analysis/${item.id}/results`}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] hover:bg-[var(--color-hover)] font-label-lg text-label-lg transition-colors cursor-pointer shadow-xs"
                         >
-                          <span>View Summary</span>
+                          <span>View Results</span>
                           <ArrowRight className="w-4 h-4" aria-hidden="true" />
                         </Link>
                       )}

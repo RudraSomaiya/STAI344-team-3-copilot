@@ -1,75 +1,69 @@
-# React + TypeScript + Vite
+# Jira Copilot — Frontend (PRD v1.1)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite frontend for **Jira Copilot** (STAI344 Software and AI Project Management, Team 03 DARN).
 
-Currently, two official plugins are available:
+## Setup Instructions
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd frontend
+npm.cmd ci
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+> **Windows PowerShell note:** Use `npm.cmd` instead of `npm` if PowerShell execution policy blocks `npm.ps1`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Environment Configuration
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Copy `.env.example` to `.env.local` in `frontend/`:
 
+```env
+# Base URL of the FastAPI backend
+VITE_API_BASE_URL=http://127.0.0.1:8000
+
+# Development-only toggle for isolated mock mode ('true' | 'false')
+# Production builds ALWAYS use the real backend regardless of this flag.
+VITE_USE_MOCK_API=false
 ```
+
+### Mock vs. Real API Mode
+
+- **Real API Mode (`VITE_USE_MOCK_API=false` or production build):** All requests go through `src/services/realAnalysisService.ts` and `src/services/apiClient.ts` to the FastAPI backend (`VITE_API_BASE_URL`). Never silently falls back to mock data.
+- **Mock Mode (`VITE_USE_MOCK_API=true` in `vite` dev mode only):** Uses `src/services/mockAnalysisService.ts` in-memory fixtures for isolated frontend development and UI testing. Confidential transcripts and evidence are never persisted to `localStorage` or `sessionStorage`.
+
+## Running the Frontend
+
+```powershell
+cd frontend
+npm.cmd run dev
+```
+
+To run against the FastAPI backend locally, start the backend from the repository root:
+
+```powershell
+uvicorn backend.main:app --reload --port 8000
+```
+
+## Lint and Production Build
+
+```powershell
+cd frontend
+npm.cmd run lint
+npm.cmd run build
+```
+
+## Integration Prerequisites
+
+- **Jira:** Configured server-side in `.env` via `mcp-atlassian` (allowlisted projects & team roster).
+- **Wispr Flow Notetaker:** Connect in **Settings → Connections** (or from **New Analysis → Import from Wispr Flow**). Both **Notetaker** and **Cloud Sync** must be enabled in the user's Wispr Flow account.
+- **Microsoft Teams:** Requires a **work or school Microsoft account** with delegated `ChannelMessage.Send` and team/channel read permissions.
+
+## Known Backend Dependencies (Contract Gaps on `origin/main`)
+
+The frontend integrates with all currently implemented FastAPI routes (`/health`, `/api/v1/projects`, `/api/v1/meetings`, `/api/v1/meetings/{id}`, `/api/v1/actions/{id}`, `/api/v1/actions/{id}/approve`, `/api/v1/actions/{id}/reject`, `/api/v1/meetings/{id}/apply`, `/api/v1/wispr/*`).
+
+The following PRD v1.1 backend endpoints/fields are not yet exposed on `origin/main` and are surfaced cleanly as unavailable/backend-blocked in real API mode:
+1. `POST /api/v1/meetings` & `GET /api/v1/meetings/{id}`: `meeting_type`, `source`, `source_note_id`, `transcript`, and `teams_post` fields in Pydantic schemas (`backend/schemas/meeting.py`).
+2. `GET /api/v1/integrations`: combined Wispr Flow, Microsoft Teams, and project default channel overview.
+3. Microsoft Teams routes: `POST /api/v1/teams/connect`, `POST /api/v1/teams/disconnect`, `GET /api/v1/teams/teams`, `GET /api/v1/teams/{team_id}/channels`, `PUT /api/v1/projects/{key}/teams-channel`, `POST /api/v1/meetings/{id}/teams-post`.
+4. Constrained editing lookups: `GET /api/v1/projects/{key}/roster` and `GET /api/v1/meetings/{id}/tickets` (open tickets snapshot).
+5. Failed-analysis retry (`POST /api/v1/meetings/{id}/retry`) and recovery/editing of rejected `problems`.
+6. Zero-approved-actions / all-rejected completion state (`POST /api/v1/meetings/{id}/apply` currently returns `400 ACTION_NOT_APPROVED`).
