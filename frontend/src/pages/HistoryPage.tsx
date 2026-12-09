@@ -1,17 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
   History as HistoryIcon,
   Loader2,
+  MessageSquare,
   Plus,
   RotateCw,
 } from 'lucide-react';
-import {
-  mockAnalysisService,
-  type MockViewVariant,
-} from '../services/mockAnalysisService';
+import { analysisService, MEETING_TYPE_LABELS } from '../services/analysisService';
+import type { MockViewVariant } from '../services/mockAnalysisService';
 import type { RecentAnalysis } from '../types/analysis';
 
 export const HistoryPage: React.FC = () => {
@@ -20,11 +19,35 @@ export const HistoryPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [viewVariant, setViewVariant] = useState<MockViewVariant>('default');
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const loadHistory = useCallback((variant: MockViewVariant) => {
+    setLoading(true);
+    setError(null);
+    const promise = analysisService.isMockMode
+      ? analysisService.getAnalysisHistory(variant)
+      : analysisService.getAnalysisHistory();
+
+    return promise
+      .then((data) => {
+        setAnalyses(data);
+        setError(null);
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Unable to load analysis history.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
     let ignore = false;
-    mockAnalysisService
-      .getAnalysisHistory(viewVariant)
+    const promise = analysisService.isMockMode
+      ? analysisService.getAnalysisHistory(viewVariant)
+      : analysisService.getAnalysisHistory();
+
+    promise
       .then((data) => {
         if (!ignore) {
           setAnalyses(data);
@@ -53,11 +76,12 @@ export const HistoryPage: React.FC = () => {
   const handleRetryFailed = async (id: string) => {
     if (retryingId) return;
     setRetryingId(id);
+    setActionError(null);
     try {
-      const updated = await mockAnalysisService.retryAnalysis(id);
+      const updated = await analysisService.retryAnalysis(id);
       setAnalyses((prev) => prev.map((item) => (item.id === id ? updated : item)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to retry analysis.');
+      setActionError(err instanceof Error ? err.message : 'Unable to retry analysis.');
     } finally {
       setRetryingId(null);
     }
@@ -72,12 +96,12 @@ export const HistoryPage: React.FC = () => {
             Analysis history
           </h1>
           <p className="font-body-md text-body-md text-[var(--color-text-secondary)]">
-            Review previous meeting analyses and their mock Jira outcomes.
+            Review past meeting analyses, Jira outcomes, and Microsoft Teams posts.
           </p>
         </div>
 
         {/* Dev-only Mock View Switcher */}
-        {import.meta.env.DEV && (
+        {analysisService.isMockMode && (
           <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] text-xs font-mono-sm self-start sm:self-auto">
             <span className="px-2 text-[var(--color-text-secondary)]">Mock view:</span>
             {(['default', 'loading', 'empty', 'error'] as MockViewVariant[]).map((variant) => (
@@ -97,6 +121,16 @@ export const HistoryPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-[var(--color-status-error-bg)] border border-[var(--color-status-error)]/30 text-[var(--color-status-error-text)] font-body-sm flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{actionError}</span>
+        </div>
+      )}
 
       {/* Loading State */}
       {loading && (
@@ -125,7 +159,13 @@ export const HistoryPage: React.FC = () => {
               <p className="font-body-sm mt-1">{error}</p>
               <button
                 type="button"
-                onClick={() => handleVariantChange('default')}
+                onClick={() => {
+                  if (analysisService.isMockMode && viewVariant !== 'default') {
+                    handleVariantChange('default');
+                  } else {
+                    void loadHistory(viewVariant);
+                  }
+                }}
                 className="mt-3 px-3 py-1.5 rounded-lg bg-[var(--color-card)] border border-[var(--color-status-error)]/30 text-[var(--color-status-error-text)] font-label-lg text-label-lg hover:bg-[var(--color-hover)] transition-colors cursor-pointer"
               >
                 Retry Loading
@@ -189,11 +229,25 @@ export const HistoryPage: React.FC = () => {
                   key={item.id}
                   className="bg-[var(--color-card)] hover:bg-[var(--color-hover)]/50 transition-colors px-4 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start md:items-center"
                 >
-                  {/* Meeting Title */}
+                  {/* Meeting Title & Compact Metadata */}
                   <div className="md:col-span-4 min-w-0 flex flex-col gap-0.5">
                     <p className="font-body-md text-body-md text-[var(--color-text-primary)] font-medium truncate">
                       {item.title}
                     </p>
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono-sm text-[11px] text-[var(--color-text-secondary)]">
+                      <span>{MEETING_TYPE_LABELS[item.meetingType]}</span>
+                      <span>•</span>
+                      <span>{item.source === 'wispr_flow' ? 'Wispr Flow' : 'Manual'}</span>
+                      {item.teamsPosted && (
+                        <>
+                          <span>•</span>
+                          <span className="inline-flex items-center gap-1 text-[var(--color-status-success-text)]">
+                            <MessageSquare className="w-3 h-3" aria-hidden="true" />
+                            Teams posted
+                          </span>
+                        </>
+                      )}
+                    </div>
                     {item.status === 'failed' && item.failureReason && (
                       <span className="font-body-sm text-body-sm text-[var(--color-status-error)]">
                         {item.failureReason}
@@ -232,7 +286,7 @@ export const HistoryPage: React.FC = () => {
                         to={`/analysis/${item.id}/review`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg text-label-lg font-semibold hover:brightness-105 transition-all"
                       >
-                        <span>Review Proposals</span>
+                        <span>Review</span>
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </Link>
                     )}
@@ -248,10 +302,13 @@ export const HistoryPage: React.FC = () => {
                     )}
 
                     {item.status === 'processing' && (
-                      <span className="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-[var(--color-text-disabled)] cursor-not-allowed">
+                      <Link
+                        to={`/analysis/${item.id}/review`}
+                        className="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-[var(--color-brand-plum)] hover:underline font-medium"
+                      >
                         <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                        <span>In Progress</span>
-                      </span>
+                        <span>Track Progress</span>
+                      </Link>
                     )}
 
                     {item.status === 'failed' && (
@@ -274,7 +331,7 @@ export const HistoryPage: React.FC = () => {
                             className={`w-3.5 h-3.5 ${isRetrying ? 'animate-spin' : ''}`}
                             aria-hidden="true"
                           />
-                          <span>{isRetrying ? 'Retrying...' : 'Retry Analysis'}</span>
+                          <span>{isRetrying ? 'Retrying...' : 'Retry'}</span>
                         </button>
                       </div>
                     )}

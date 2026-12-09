@@ -1,11 +1,90 @@
-import React from 'react';
-import { Check, Info, Moon, Sun } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ExternalLink,
+  Info,
+  Loader2,
+  MessageSquare,
+  Mic,
+  Moon,
+  RefreshCw,
+  Save,
+  Sun,
+  Unlink,
+} from 'lucide-react';
+import { TeamsChannelSelector } from '../components/TeamsChannelSelector';
+import { analysisService } from '../services/analysisService';
 import { useTheme } from '../theme/useTheme';
+import type {
+  IntegrationsOverview,
+  JiraProjectOption,
+  ProjectTeamsDefault,
+} from '../types/analysis';
 
 export const SettingsPage: React.FC = () => {
   const { theme, setTheme } = useTheme();
   const isLight = theme === 'light';
   const isDark = theme === 'dark';
+
+  // Integrations & Project Defaults state
+  const [overview, setOverview] = useState<IntegrationsOverview | null>(null);
+  const [integrationsLoading, setIntegrationsLoading] = useState(true);
+  const [integrationsError, setIntegrationsError] = useState<string | null>(null);
+
+  const [wisprBusy, setWisprBusy] = useState(false);
+  const [wisprError, setWisprError] = useState<string | null>(null);
+  const [teamsBusy, setTeamsBusy] = useState(false);
+  const [teamsError, setTeamsError] = useState<string | null>(null);
+
+  // Project Default Teams Channel state
+  const [projects, setProjects] = useState<JiraProjectOption[]>([]);
+  const [selectedProject, setSelectedProject] = useState('');
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [selectedTeamName, setSelectedTeamName] = useState('');
+  const [selectedChannelId, setSelectedChannelId] = useState('');
+  const [selectedChannelName, setSelectedChannelName] = useState('');
+  const [savingDefault, setSavingDefault] = useState(false);
+  const [defaultSaveMessage, setDefaultSaveMessage] = useState<string | null>(null);
+  const [defaultSaveError, setDefaultSaveError] = useState<string | null>(null);
+
+  const loadIntegrations = useCallback(async () => {
+    setIntegrationsLoading(true);
+    setIntegrationsError(null);
+    try {
+      const [ov, projList] = await Promise.all([
+        analysisService.getIntegrationsOverview(),
+        analysisService.getProjects().catch(() => [] as JiraProjectOption[]),
+      ]);
+      setOverview(ov);
+      setProjects(projList);
+      if (projList.length > 0) {
+        setSelectedProject((prev) => prev || projList[0].key);
+      }
+    } catch (err) {
+      setIntegrationsError(
+        err instanceof Error ? err.message : 'Unable to load integration settings.',
+      );
+    } finally {
+      setIntegrationsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadIntegrations();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadIntegrations]);
+
+  const currentSavedDefault: ProjectTeamsDefault | undefined = overview?.projectTeamsDefaults.find(
+    (d) => d.projectKey === selectedProject,
+  );
 
   const handleSelectTheme = (
     target: 'light' | 'dark',
@@ -19,19 +98,442 @@ export const SettingsPage: React.FC = () => {
     });
   };
 
+  const handleConnectWispr = async () => {
+    setWisprBusy(true);
+    setWisprError(null);
+    try {
+      const redirectUri = `${window.location.origin}/settings`;
+      const res = await analysisService.connectWispr(redirectUri);
+      if (res.authorizationUrl && res.authorizationUrl.startsWith('http')) {
+        window.open(res.authorizationUrl, '_blank', 'noopener,noreferrer');
+      }
+      await loadIntegrations();
+    } catch (err) {
+      setWisprError(err instanceof Error ? err.message : 'Failed to connect Wispr Flow.');
+    } finally {
+      setWisprBusy(false);
+    }
+  };
+
+  const handleDisconnectWispr = async () => {
+    setWisprBusy(true);
+    setWisprError(null);
+    try {
+      await analysisService.disconnectWispr();
+      await loadIntegrations();
+    } catch (err) {
+      setWisprError(err instanceof Error ? err.message : 'Failed to disconnect Wispr Flow.');
+    } finally {
+      setWisprBusy(false);
+    }
+  };
+
+  const handleConnectTeams = async () => {
+    setTeamsBusy(true);
+    setTeamsError(null);
+    try {
+      const redirectUri = `${window.location.origin}/settings`;
+      const res = await analysisService.connectTeams(redirectUri);
+      if (res.authorizationUrl && res.authorizationUrl.startsWith('http')) {
+        window.open(res.authorizationUrl, '_blank', 'noopener,noreferrer');
+      }
+      await loadIntegrations();
+    } catch (err) {
+      setTeamsError(err instanceof Error ? err.message : 'Failed to connect Microsoft Teams.');
+    } finally {
+      setTeamsBusy(false);
+    }
+  };
+
+  const handleDisconnectTeams = async () => {
+    setTeamsBusy(true);
+    setTeamsError(null);
+    try {
+      await analysisService.disconnectTeams();
+      await loadIntegrations();
+    } catch (err) {
+      setTeamsError(err instanceof Error ? err.message : 'Failed to disconnect Microsoft Teams.');
+    } finally {
+      setTeamsBusy(false);
+    }
+  };
+
+  const handleSaveDefaultChannel = async () => {
+    if (!selectedProject || !selectedTeamId || !selectedChannelId || savingDefault) return;
+    setSavingDefault(true);
+    setDefaultSaveMessage(null);
+    setDefaultSaveError(null);
+    try {
+      const saved = await analysisService.saveProjectTeamsDefault(
+        selectedProject,
+        selectedTeamId,
+        selectedChannelId,
+        selectedTeamName,
+        selectedChannelName,
+      );
+      setDefaultSaveMessage(
+        `Saved default for ${saved.projectKey}: ${saved.teamName ?? saved.teamId} → #${saved.channelName ?? saved.channelId}`,
+      );
+      await loadIntegrations();
+    } catch (err) {
+      setDefaultSaveError(
+        err instanceof Error ? err.message : 'Failed to save default Teams channel.',
+      );
+    } finally {
+      setSavingDefault(false);
+    }
+  };
+
+  const wispr = overview?.wisprFlow;
+  const teams = overview?.microsoftTeams;
+
   return (
-    <div className="w-full max-w-[1200px] mx-auto py-8 flex flex-col gap-8">
+    <div className="w-full max-w-[1200px] mx-auto py-8 flex flex-col gap-10">
       {/* Title Area */}
       <div className="flex flex-col gap-1">
         <h1 className="font-headline-lg text-headline-lg text-[var(--color-text-primary)] tracking-tight">
           Settings
         </h1>
         <p className="font-body-md text-body-md text-[var(--color-text-secondary)] max-w-xl">
-          Manage application appearance and personal interface theme preferences.
+          Manage interface appearance, connected integrations, and default Microsoft Teams channels per Jira project.
         </p>
       </div>
 
-      {/* Main Section: Appearance */}
+      {/* ===================================================================== */}
+      {/* Section 1: Connections                                                */}
+      {/* ===================================================================== */}
+      <section className="flex flex-col gap-5" aria-labelledby="connections-heading">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <span
+              id="connections-heading"
+              className="font-label-sm text-label-sm text-[var(--color-brand-plum)] uppercase tracking-widest font-semibold"
+            >
+              Connections
+            </span>
+            <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)] max-w-2xl">
+              Tokens are stored encrypted on the backend server and never kept in browser storage.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={integrationsLoading}
+            onClick={() => void loadIntegrations()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-surface-container)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-sm hover:bg-[var(--color-hover)] cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${integrationsLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        {integrationsError && (
+          <div className="p-4 rounded-xl bg-[var(--color-status-error-bg)] border border-[var(--color-status-error)]/30 text-[var(--color-status-error-text)] font-body-sm flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{integrationsError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+          {/* Wispr Flow Notetaker Card */}
+          <div className="rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] p-6 shadow-xs flex flex-col justify-between gap-4">
+            <div className="flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] flex items-center justify-center border border-[var(--color-border-subtle)]">
+                    <Mic className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-title-md text-title-md text-[var(--color-text-primary)] font-semibold">
+                      Wispr Flow Notetaker
+                    </h2>
+                    <span className="font-mono-sm text-xs text-[var(--color-text-secondary)]">
+                      Read-only meeting import
+                    </span>
+                  </div>
+                </div>
+
+                {wispr && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full font-mono-sm text-xs border ${
+                      !wispr.available
+                        ? 'bg-[var(--color-surface-container)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]'
+                        : wispr.needsReauth
+                          ? 'bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-text)] border-[var(--color-status-warning)]/30'
+                          : wispr.connected
+                            ? 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success)]/30'
+                            : 'bg-[var(--color-surface-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]'
+                    }`}
+                  >
+                    {!wispr.available
+                      ? 'Unavailable'
+                      : wispr.needsReauth
+                        ? 'Expired'
+                        : wispr.connected
+                          ? 'Connected'
+                          : 'Disconnected'}
+                  </span>
+                )}
+              </div>
+
+              <p className="font-body-sm text-[var(--color-text-secondary)]">
+                Make sure <strong>Notetaker</strong> and <strong>Cloud Sync</strong> are enabled in
+                your Wispr Flow app so recent meeting summaries reach the MCP server.
+              </p>
+
+              {wispr?.connected && wispr.connectedAccount && (
+                <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-mono-sm text-xs text-[var(--color-text-primary)]">
+                  Signed in as: <strong>{wispr.connectedAccount}</strong>
+                </div>
+              )}
+
+              {wisprError && (
+                <div className="p-2.5 rounded-lg bg-[var(--color-status-error-bg)] text-[var(--color-status-error-text)] font-body-sm text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{wisprError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-end gap-2">
+              {wispr?.connected && !wispr.needsReauth ? (
+                <button
+                  type="button"
+                  disabled={wisprBusy || integrationsLoading}
+                  onClick={() => void handleDisconnectWispr()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-status-error)]/40 text-[var(--color-status-error)] hover:bg-[var(--color-status-error-bg)] font-label-lg cursor-pointer disabled:opacity-50"
+                >
+                  {wisprBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlink className="w-4 h-4" />}
+                  <span>{wisprBusy ? 'Disconnecting...' : 'Disconnect'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={wisprBusy || integrationsLoading || (wispr !== undefined && !wispr.available)}
+                  onClick={() => void handleConnectWispr()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold hover:brightness-105 cursor-pointer disabled:opacity-50"
+                >
+                  {wisprBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ExternalLink className="w-4 h-4" />}
+                  <span>{wisprBusy ? 'Connecting...' : wispr?.needsReauth ? 'Reconnect' : 'Connect'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Microsoft Teams Card */}
+          <div className="rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] p-6 shadow-xs flex flex-col justify-between gap-4">
+            <div className="flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-[var(--color-surface-container)] text-[var(--color-brand-plum)] flex items-center justify-center border border-[var(--color-border-subtle)]">
+                    <MessageSquare className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-title-md text-title-md text-[var(--color-text-primary)] font-semibold">
+                      Microsoft Teams
+                    </h2>
+                    <span className="font-mono-sm text-xs text-[var(--color-text-secondary)]">
+                      Delegated channel posting
+                    </span>
+                  </div>
+                </div>
+
+                {teams && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full font-mono-sm text-xs border ${
+                      !teams.available
+                        ? 'bg-[var(--color-surface-container)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]'
+                        : teams.needsReauth
+                          ? 'bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-text)] border-[var(--color-status-warning)]/30'
+                          : teams.connected
+                            ? 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success)]/30'
+                            : 'bg-[var(--color-surface-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]'
+                    }`}
+                  >
+                    {!teams.available
+                      ? 'Backend pending'
+                      : teams.needsReauth
+                        ? 'Expired'
+                        : teams.connected
+                          ? 'Connected'
+                          : 'Disconnected'}
+                  </span>
+                )}
+              </div>
+
+              <p className="font-body-sm text-[var(--color-text-secondary)]">
+                A <strong>work or school Microsoft account</strong> is required (personal accounts
+                do not support Teams channel posts via Microsoft Graph).
+              </p>
+
+              {teams?.connected && teams.connectedAccount && (
+                <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-mono-sm text-xs text-[var(--color-text-primary)]">
+                  Signed in as: <strong>{teams.connectedAccount}</strong>
+                </div>
+              )}
+
+              {teams && !teams.available && teams.message && (
+                <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-body-sm text-xs text-[var(--color-text-secondary)]">
+                  {teams.message}
+                </div>
+              )}
+
+              {teamsError && (
+                <div className="p-2.5 rounded-lg bg-[var(--color-status-error-bg)] text-[var(--color-status-error-text)] font-body-sm text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{teamsError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-end gap-2">
+              {teams?.connected && !teams.needsReauth ? (
+                <button
+                  type="button"
+                  disabled={teamsBusy || integrationsLoading}
+                  onClick={() => void handleDisconnectTeams()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-status-error)]/40 text-[var(--color-status-error)] hover:bg-[var(--color-status-error-bg)] font-label-lg cursor-pointer disabled:opacity-50"
+                >
+                  {teamsBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlink className="w-4 h-4" />}
+                  <span>{teamsBusy ? 'Disconnecting...' : 'Disconnect'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={teamsBusy || integrationsLoading || (teams !== undefined && !teams.available)}
+                  onClick={() => void handleConnectTeams()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold hover:brightness-105 cursor-pointer disabled:opacity-50"
+                >
+                  {teamsBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ExternalLink className="w-4 h-4" />}
+                  <span>{teamsBusy ? 'Connecting...' : teams?.needsReauth ? 'Reconnect' : 'Connect'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* Section 2: Default Teams Channel per Project                          */}
+      {/* ===================================================================== */}
+      <section className="flex flex-col gap-5" aria-labelledby="defaults-heading">
+        <div className="flex flex-col gap-1">
+          <span
+            id="defaults-heading"
+            className="font-label-sm text-label-sm text-[var(--color-brand-plum)] uppercase tracking-widest font-semibold"
+          >
+            Default Teams Channel Per Project
+          </span>
+          <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)] max-w-2xl">
+            Preselect a destination channel (such as Minutes of Meeting) when posting minutes for an
+            allowlisted Jira project.
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] p-6 shadow-xs flex flex-col gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="default-project-select"
+                className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)] font-semibold"
+              >
+                Allowlisted Jira Project
+              </label>
+              <div className="relative flex items-center">
+                <select
+                  id="default-project-select"
+                  disabled={projects.length === 0}
+                  value={selectedProject}
+                  onChange={(e) => {
+                    setSelectedProject(e.target.value);
+                    setDefaultSaveMessage(null);
+                    setDefaultSaveError(null);
+                  }}
+                  className="w-full h-10 pl-3 pr-9 rounded-lg bg-[var(--color-canvas)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-body-md appearance-none focus:outline-none focus:border-[var(--color-brand-plum)] cursor-pointer"
+                >
+                  {projects.length === 0 ? (
+                    <option value="">No allowlisted projects</option>
+                  ) : (
+                    projects.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
+                    ))
+                  )}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[var(--color-text-secondary)] absolute right-3 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-body-sm text-xs text-[var(--color-text-secondary)]">
+              <span className="font-semibold text-[var(--color-text-primary)]">Saved default: </span>
+              {currentSavedDefault
+                ? `${currentSavedDefault.teamName ?? currentSavedDefault.teamId} → #${currentSavedDefault.channelName ?? currentSavedDefault.channelId}`
+                : 'None configured for this project'}
+            </div>
+          </div>
+
+          {teams && (!teams.available || !teams.connected || teams.needsReauth) ? (
+            <div className="p-3.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-body-sm text-[var(--color-text-secondary)]">
+              {!teams.available
+                ? 'Teams channel configuration is unavailable until the Microsoft Teams backend endpoints are implemented.'
+                : 'Connect Microsoft Teams above to browse accessible teams and channels.'}
+            </div>
+          ) : (
+            <TeamsChannelSelector
+              selectedTeamId={selectedTeamId}
+              selectedChannelId={selectedChannelId}
+              defaultTeamId={currentSavedDefault?.teamId}
+              defaultChannelId={currentSavedDefault?.channelId}
+              disabled={savingDefault}
+              onChange={(sel) => {
+                setSelectedTeamId(sel.teamId);
+                setSelectedTeamName(sel.teamName);
+                setSelectedChannelId(sel.channelId);
+                setSelectedChannelName(sel.channelName);
+                setDefaultSaveMessage(null);
+                setDefaultSaveError(null);
+              }}
+            />
+          )}
+
+          {defaultSaveMessage && (
+            <div className="p-3 rounded-lg bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] font-body-sm flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{defaultSaveMessage}</span>
+            </div>
+          )}
+
+          {defaultSaveError && (
+            <div className="p-3 rounded-lg bg-[var(--color-status-error-bg)] text-[var(--color-status-error-text)] font-body-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{defaultSaveError}</span>
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={
+                savingDefault ||
+                !selectedProject ||
+                !selectedTeamId ||
+                !selectedChannelId ||
+                !teams?.available ||
+                !teams?.connected
+              }
+              onClick={() => void handleSaveDefaultChannel()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {savingDefault ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              <span>{savingDefault ? 'Saving...' : 'Save Default Channel'}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* Section 3: Appearance (Alabaster Plum / Void Aubergine)               */}
+      {/* ===================================================================== */}
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
           <span className="font-label-sm text-label-sm text-[var(--color-brand-plum)] uppercase tracking-widest font-semibold">
@@ -69,7 +571,6 @@ export const SettingsPage: React.FC = () => {
             }`}
           >
             <div className="flex flex-col gap-4">
-              {/* Header inside card */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-headline-sm text-headline-sm text-[var(--color-text-primary)]">
@@ -95,7 +596,6 @@ export const SettingsPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Mini UI Preview Schematic: Light Theme */}
               <div className="w-full h-36 rounded-lg bg-[#FFF7FC] p-3 flex gap-2.5 overflow-hidden shadow-inner border border-[#E8DCE8] select-none pointer-events-none">
                 <div className="w-16 h-full rounded bg-[#FDEFFF] p-1.5 flex flex-col justify-between border-r border-[#E8DCE8]/60">
                   <div className="flex flex-col gap-1.5">
@@ -139,7 +639,6 @@ export const SettingsPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Bottom Action Area */}
             <div className="pt-4 mt-4 flex items-center justify-between border-t border-[var(--color-border-subtle)]">
               <span className="font-label-sm text-label-sm text-[var(--color-text-secondary)]">
                 Mode 01
@@ -190,7 +689,6 @@ export const SettingsPage: React.FC = () => {
             }`}
           >
             <div className="flex flex-col gap-4">
-              {/* Header inside card */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-headline-sm text-headline-sm text-[var(--color-text-primary)]">
@@ -216,7 +714,6 @@ export const SettingsPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Mini UI Preview Schematic: Dark Theme */}
               <div className="w-full h-36 rounded-lg bg-[#0E0712] p-3 flex gap-2.5 overflow-hidden shadow-inner border border-[#2C1D36] select-none pointer-events-none">
                 <div className="w-16 h-full rounded bg-[#160D1E] p-1.5 flex flex-col justify-between border-r border-[#2C1D36]/60">
                   <div className="flex flex-col gap-1.5">
@@ -260,7 +757,6 @@ export const SettingsPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Bottom Action Area */}
             <div className="pt-4 mt-4 flex items-center justify-between border-t border-[var(--color-border-subtle)]">
               <span className="font-label-sm text-label-sm text-[var(--color-text-secondary)]">
                 Mode 02
@@ -296,7 +792,7 @@ export const SettingsPage: React.FC = () => {
             Local Environment Persistence
           </span>
           <p className="font-body-sm text-body-sm text-[var(--color-text-secondary)]">
-            Theme selection is saved to your local device profile and persists across all meeting analysis workflows without altering underlying screen layouts or ticket data.
+            Only theme preference is saved locally; meeting transcripts and integration tokens are never stored in browser storage.
           </p>
         </div>
       </div>
