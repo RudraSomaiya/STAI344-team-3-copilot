@@ -1,3 +1,4 @@
+import { TARGET_STATUS_OPTIONS } from './apiMapping';
 import type {
   ActionExecutionResult,
   ActionType,
@@ -5,14 +6,22 @@ import type {
   AnalysisFormData,
   AnalysisSubmissionResult,
   ExecutionResult,
+  IntegrationConnectionStatus,
+  IntegrationsOverview,
   JiraIssueOption,
   JiraProjectOption,
   MockExecutionMode,
   OverallExecutionStatus,
   ProjectRosterMember,
-  ProposedAction,
+  ProjectTeamsDefault,
   RecentAnalysis,
-  ReviewState,
+  ShellConnectionStatus,
+  TargetStatus,
+  TeamsChannel,
+  TeamsPostInfo,
+  TeamsTeam,
+  WisprNoteDetail,
+  WisprNotesListResult,
 } from '../types/analysis';
 
 export const MOCK_JIRA_PROJECTS: JiraProjectOption[] = [
@@ -43,24 +52,79 @@ export const MOCK_PROJECT_ROSTER: ProjectRosterMember[] = [
   { id: 'elena', name: 'Elena Rostova', role: 'Design Systems Lead', initials: 'ER' },
 ];
 
-export const MOCK_PERMITTED_TRANSITIONS: string[] = [
-  'Backlog',
-  'To Do',
-  'In Progress',
-  'In Review',
-  'Blocked',
-  'Done',
+export const MOCK_PERMITTED_TRANSITIONS: TargetStatus[] = TARGET_STATUS_OPTIONS;
+
+const MOCK_WISPR_NOTES: WisprNoteDetail[] = [
+  {
+    noteId: 'wf-note-101',
+    title: 'Sprint 24 Daily Standup',
+    date: '2026-12-09',
+    duration: '14m',
+    durationSeconds: 840,
+    summary:
+      'Nishi: I finished the review screen (PM-56) and the PR is up for review. Also Nishi will build the Teams minutes preview panel.\n' +
+      'Arya: Taking over PM-55 to design the Copilot API endpoints.\n' +
+      'Devon: I am blocked on PM-58 until the backend API contract is finalized.',
+    alreadyImported: true,
+    alreadyImportedMeetingId: 'sprint-24-standup',
+    reimportWarning: 'This Wispr Flow note was already imported in meeting sprint-24-standup.',
+  },
+  {
+    noteId: 'wf-note-102',
+    title: 'Sprint 25 Planning — Backlog Grooming',
+    date: '2026-12-08',
+    duration: '32m',
+    durationSeconds: 1920,
+    summary:
+      'Maya: Let us create a new backlog task for Nishi to wire the Wispr Flow dropdown.\n' +
+      'Liam: I am starting work on ENG-104 for staging Redis cluster memory scaling.\n' +
+      'Elena: DES-208 is ready and merged to main.',
+    alreadyImported: false,
+    alreadyImportedMeetingId: null,
+    reimportWarning: null,
+  },
+  {
+    noteId: 'wf-note-103',
+    title: 'Team Sync (Empty Summary Test)',
+    date: '2026-12-07',
+    duration: '5m',
+    durationSeconds: 300,
+    summary: '   ',
+    alreadyImported: false,
+    alreadyImportedMeetingId: null,
+    reimportWarning: null,
+  },
 ];
+
+const MOCK_TEAMS_LIST: TeamsTeam[] = [
+  { id: 'team-darn', displayName: 'STAI344 Team 03 (DARN)' },
+  { id: 'team-eng', displayName: 'Engineering Operations' },
+];
+
+const MOCK_TEAMS_CHANNELS: Record<string, TeamsChannel[]> = {
+  'team-darn': [
+    { id: 'chan-mom', displayName: 'Minutes of Meeting' },
+    { id: 'chan-general', displayName: 'General' },
+    { id: 'chan-standups', displayName: 'Daily Standups' },
+  ],
+  'team-eng': [
+    { id: 'chan-eng-general', displayName: 'General' },
+    { id: 'chan-eng-releases', displayName: 'Release Updates' },
+  ],
+};
 
 export const INITIAL_MOCK_RECENT_ANALYSES: RecentAnalysis[] = [
   {
     id: 'sprint-24-standup',
     title: 'Sprint 24 Daily Standup',
+    meetingType: 'standup',
+    source: 'wispr_flow',
+    sourceNoteId: 'wf-note-101',
     projectKey: 'PM',
     projectName: 'Project Management',
-    date: 'May 14, 2025',
+    date: '2026-12-09',
     time: '09:30 AM',
-    transcriptLengthDesc: '14m transcript',
+    transcriptLengthDesc: 'Wispr Flow • 14m',
     status: 'ready',
     statusLabel: 'Ready for Review',
     proposalsCount: 4,
@@ -71,22 +135,28 @@ export const INITIAL_MOCK_RECENT_ANALYSES: RecentAnalysis[] = [
   {
     id: 'api-integration-planning',
     title: 'API Integration Planning',
+    meetingType: 'sprint_planning',
+    source: 'manual',
+    sourceNoteId: null,
     projectKey: 'CORE',
     projectName: 'Core Platform',
-    date: 'May 13, 2025',
+    date: '2026-12-08',
     time: '02:15 PM',
     transcriptLengthDesc: '38m transcript',
     status: 'processing',
-    statusLabel: 'Processing (64%)',
+    statusLabel: 'Processing',
     processingPercent: 64,
     processingNote: 'Extracting action items & schema validation...',
   },
   {
     id: 'frontend-review-meeting',
     title: 'Frontend Review Meeting',
+    meetingType: 'sprint_review',
+    source: 'manual',
+    sourceNoteId: null,
     projectKey: 'DES',
     projectName: 'Design Systems',
-    date: 'May 12, 2025',
+    date: '2026-12-07',
     time: '11:00 AM',
     transcriptLengthDesc: '22m notes',
     status: 'applied',
@@ -94,18 +164,22 @@ export const INITIAL_MOCK_RECENT_ANALYSES: RecentAnalysis[] = [
     syncedCount: 3,
     totalCount: 4,
     resultsRoute: '/analysis/frontend-review-meeting/results',
+    teamsPosted: false,
   },
   {
     id: 'auth-rate-limiter-arch',
     title: 'Auth Rate-Limiter Architecture',
+    meetingType: 'other',
+    source: 'manual',
+    sourceNoteId: null,
     projectKey: 'ENG',
     projectName: 'Engineering Ops',
-    date: 'May 08, 2025',
+    date: '2026-12-06',
     time: '04:00 PM',
     transcriptLengthDesc: '45m transcript',
     status: 'failed',
-    statusLabel: 'Analysis Failed',
-    failureReason: 'Transcript parsing error • 0 issues extracted',
+    statusLabel: 'Failed',
+    failureReason: 'Model pipeline failed after fallback • Retryable',
   },
 ];
 
@@ -113,121 +187,149 @@ const INITIAL_ANALYSIS_DETAILS: Record<string, AnalysisDetail> = {
   'sprint-24-standup': {
     id: 'sprint-24-standup',
     title: 'Sprint 24 Daily Standup',
-    date: 'May 14, 2025',
+    meetingType: 'standup',
+    date: '2026-12-09',
     projectKey: 'PM',
     projectName: 'Project Management',
+    transcript:
+      'Nishi: I finished the review screen (PM-56) and the PR is up for review. Also Nishi will build the Teams minutes preview panel.\n' +
+      'Arya: Taking over PM-55 to design the Copilot API endpoints.\n' +
+      'Devon: I am blocked on PM-58 until the backend API contract is finalized.',
+    source: 'wispr_flow',
+    sourceNoteId: 'wf-note-101',
     status: 'ready',
     statusLabel: 'Ready for Review',
+    model: 'openai/gpt-oss-120b',
     fallbackUsed: true,
     fallbackReason:
-      'Fallback extraction was used for this mock analysis due to simulated upstream latency. Please review all proposed changes carefully before applying.',
+      'Main model was unavailable; plan produced by cloud backup model (openai/gpt-oss-120b).',
     actions: [
       {
         id: 'act-1',
+        meetingId: 'sprint-24-standup',
         actionType: 'create_issue',
         summary: 'Build the review screen',
         description: 'Implement human-in-the-loop review interface for proposed Jira actions.',
         issueType: 'Task',
         assignee: 'Nishi Kasat',
-        evidence: '“Nishi will build the review screen.”',
+        evidence: 'Nishi will build the review screen.',
         reviewState: 'pending',
       },
       {
         id: 'act-2',
+        meetingId: 'sprint-24-standup',
         actionType: 'update_issue',
         issueKey: 'PM-55',
         summary: 'Design the Copilot API endpoints',
         description: 'Assign ownership of API endpoint design to Arya Yadav.',
         assignee: 'Arya Yadav',
         previousAssignee: 'Unassigned',
-        evidence: '“Arya is taking over the API endpoint design.”',
+        evidence: 'Arya is taking over the API endpoint design.',
         reviewState: 'pending',
       },
       {
         id: 'act-3',
+        meetingId: 'sprint-24-standup',
         actionType: 'transition_issue',
         issueKey: 'PM-56',
         summary: 'Build the review screen',
         assignee: 'Nishi Kasat',
         fromStatus: 'In Progress',
         toStatus: 'In Review',
-        evidence: '“I’ve finished the review screen and the PR is up.”',
+        evidence: 'I finished the review screen (PM-56) and the PR is up for review.',
         reviewState: 'pending',
       },
       {
         id: 'act-4',
+        meetingId: 'sprint-24-standup',
         actionType: 'flag_blocker',
         issueKey: 'PM-58',
         summary: 'Finalize AI layer response format',
+        blocker: 'Waiting for the backend API contract',
         description: 'Waiting for the backend API contract',
         assignee: 'Devon Reed',
-        evidence: '“I’m blocked until the backend API contract is ready.”',
+        evidence: 'I am blocked on PM-58 until the backend API contract is finalized.',
         reviewState: 'pending',
       },
     ],
     droppedActions: [
       {
         id: 'drop-1',
-        issueKey: 'PM-49',
-        summary: 'Update estimate for PM-49 to 8 pts',
-        reason:
-          'Rejected by validation: Story point re-estimation is not permitted in the v1.0 action schema.',
+        actionType: 'update_issue',
+        issueKey: 'PM-10',
+        summary: 'Update estimate for PM-10',
+        reason: 'PM-10 is not an existing open ticket.',
       },
     ],
+    teamsPost: null,
   },
   'frontend-review-meeting': {
     id: 'frontend-review-meeting',
     title: 'Frontend Review Meeting',
-    date: 'May 12, 2025',
+    meetingType: 'sprint_review',
+    date: '2026-12-07',
     projectKey: 'DES',
     projectName: 'Design Systems',
+    transcript:
+      'Elena: Dark theme tokens on DES-208 are ready for design review.\n' +
+      'Nishi: I will audit keyboard focus states across the shell.\n' +
+      'Devon: PM-58 is blocked on schema sign-off.',
+    source: 'manual',
+    sourceNoteId: null,
     status: 'applied',
     statusLabel: 'Applied',
+    model: 'qwen/qwen3.8-27b',
     fallbackUsed: false,
     actions: [
       {
         id: 'fr-1',
+        meetingId: 'frontend-review-meeting',
         actionType: 'transition_issue',
         issueKey: 'DES-208',
         summary: 'Dark theme review screen tokens',
         assignee: 'Elena Rostova',
         fromStatus: 'In Progress',
         toStatus: 'In Review',
-        evidence: '“Dark theme tokens are ready for design review.”',
-        reviewState: 'approved',
+        evidence: 'Dark theme tokens on DES-208 are ready for design review.',
+        reviewState: 'applied',
       },
       {
         id: 'fr-2',
+        meetingId: 'frontend-review-meeting',
         actionType: 'create_issue',
         summary: 'Audit keyboard focus states across shell',
         description: 'Verify focus-visible rings on sidebar and header controls.',
         issueType: 'Task',
         assignee: 'Nishi Kasat',
-        evidence: '“Nishi will audit keyboard focus states across the shell.”',
-        reviewState: 'approved',
+        evidence: 'I will audit keyboard focus states across the shell.',
+        reviewState: 'applied',
       },
       {
         id: 'fr-3',
+        meetingId: 'frontend-review-meeting',
         actionType: 'update_issue',
         issueKey: 'PM-56',
         summary: 'Build the review screen',
         assignee: 'Nishi Kasat',
         previousAssignee: 'Unassigned',
-        evidence: '“Assign PM-56 to Nishi for review screen work.”',
-        reviewState: 'approved',
+        evidence: 'Assign PM-56 to Nishi for review screen work.',
+        reviewState: 'applied',
       },
       {
         id: 'fr-4',
+        meetingId: 'frontend-review-meeting',
         actionType: 'flag_blocker',
         issueKey: 'PM-58',
         summary: 'Finalize AI layer response format',
+        blocker: 'Waiting for final JSON schema approval',
         description: 'Waiting for final JSON schema approval',
         assignee: 'Devon Reed',
-        evidence: '“PM-58 is blocked on schema sign-off.”',
-        reviewState: 'approved',
+        evidence: 'PM-58 is blocked on schema sign-off.',
+        reviewState: 'failed',
       },
     ],
     droppedActions: [],
+    teamsPost: null,
   },
 };
 
@@ -235,24 +337,29 @@ const INITIAL_EXECUTION_RESULTS: Record<string, ExecutionResult> = {
   'frontend-review-meeting': {
     analysisId: 'frontend-review-meeting',
     meetingTitle: 'Frontend Review Meeting',
-    meetingDate: 'May 12, 2025',
+    meetingType: 'sprint_review',
+    meetingDate: '2026-12-07',
     projectKey: 'DES',
     projectName: 'Design Systems',
+    transcript: INITIAL_ANALYSIS_DETAILS['frontend-review-meeting'].transcript,
     overallStatus: 'partial_success',
     overallStatusLabel: 'Partial Success (3 of 4)',
     successfulCount: 3,
     failedCount: 1,
     totalExecuted: 4,
-    executedAt: 'May 12, 2025, 11:18 AM',
+    executedAt: '2026-12-07T11:18:00Z',
+    teamsPost: null,
     outcomes: [
       {
         actionId: 'fr-1',
         actionType: 'transition_issue',
         summary: 'Dark theme review screen tokens',
         outcome: 'success',
-        jiraIssueKey: 'DES-208 (Mock)',
+        jiraIssueKey: 'DES-208',
+        jiraUrl: 'https://example.atlassian.net/browse/DES-208',
+        verifiedReadback: true,
         verificationStatus: 'Verified (Mock Read-Back)',
-        verificationDetail: 'Mock read-back confirmed status transitioned from In Progress to In Review.',
+        verificationDetail: 'Mock read-back confirmed status transitioned to In Review.',
         detailText: 'In Progress → In Review',
       },
       {
@@ -260,9 +367,11 @@ const INITIAL_EXECUTION_RESULTS: Record<string, ExecutionResult> = {
         actionType: 'create_issue',
         summary: 'Audit keyboard focus states across shell',
         outcome: 'success',
-        jiraIssueKey: 'DES-214 (Mock)',
+        jiraIssueKey: 'DES-214',
+        jiraUrl: 'https://example.atlassian.net/browse/DES-214',
+        verifiedReadback: true,
         verificationStatus: 'Verified (Mock Read-Back)',
-        verificationDetail: 'Mock read-back confirmed new Task created and assigned to Nishi Kasat.',
+        verificationDetail: 'Mock read-back confirmed DES-214 created in project backlog.',
         detailText: 'New Task • Assignee: Nishi Kasat',
       },
       {
@@ -270,9 +379,11 @@ const INITIAL_EXECUTION_RESULTS: Record<string, ExecutionResult> = {
         actionType: 'update_issue',
         summary: 'Build the review screen',
         outcome: 'success',
-        jiraIssueKey: 'PM-56 (Mock)',
+        jiraIssueKey: 'PM-56',
+        jiraUrl: 'https://example.atlassian.net/browse/PM-56',
+        verifiedReadback: true,
         verificationStatus: 'Verified (Mock Read-Back)',
-        verificationDetail: 'Mock read-back confirmed assignee updated to Nishi Kasat.',
+        verificationDetail: 'Mock read-back confirmed PM-56 assignee updated to Nishi Kasat.',
         detailText: 'Assignee: Unassigned → Nishi Kasat',
       },
       {
@@ -280,147 +391,94 @@ const INITIAL_EXECUTION_RESULTS: Record<string, ExecutionResult> = {
         actionType: 'flag_blocker',
         summary: 'Finalize AI layer response format',
         outcome: 'failed',
-        jiraIssueKey: 'PM-58 (Mock)',
-        verificationStatus: 'Not Applied',
-        verificationDetail: 'Issue PM-58 remains unchanged in its prior state.',
-        failureReason:
-          'Mock execution rejected: The current mock role lacks permission to flag impediments on PM-58.',
-        recommendation: 'Request project admin permissions or flag the blocker manually in Jira.',
+        jiraIssueKey: 'PM-58',
+        verifiedReadback: false,
+        verificationStatus: 'Failed',
+        verificationDetail: 'Mock Jira write failed.',
+        failureReason: 'Jira MCP timeout while adding blocker label on PM-58.',
+        safeErrorCode: 'JIRA_TIMEOUT',
         detailText: 'Flag blocker: Waiting for final JSON schema approval',
       },
     ],
   },
 };
 
-export const SAMPLE_TRANSCRIPT = `Sprint 24 Daily Standup - 05/12/2025
+export const SAMPLE_TRANSCRIPT = `Standup — Sprint 24
+Date: December 9, 2026
+Participants: Nishi Kasat, Arya Yadav, Devon Reed, Maya Lin
 
-- Maya Lin: Finished OAuth token refresh fix (CORE-412). Needs QA verification before Friday release.
-- Liam Chen: Blocked on staging Redis cluster timeout when running batch exports. Action: Create high-priority bug ticket for Infra team to scale memory limits.
-- Elena Rostova: Updated Figma design tokens for the new dark theme review screens. Action: Create story in PM project for frontend engineering with acceptance criteria.
-- Devon Reed: Starting the transcript extraction prototype. Transition CORE-419 to In Progress.`;
+Nishi: I finished the review screen (PM-56) and the PR is up for review. Also Nishi will build the Teams minutes preview panel in the backlog.
+Arya: I'm taking over PM-55 to design the Copilot API endpoints.
+Devon: I'm blocked on PM-58 until the AI layer's response format is defined.
+Maya: Sounds good, let's review those actions after standup.`;
 
 export type MockViewVariant = 'default' | 'loading' | 'empty' | 'error';
 
-const PERSISTENCE_KEY = 'jira_copilot_mock_workflow_v1';
-
-interface PersistedMockState {
-  items: RecentAnalysis[];
-  details: Record<string, Omit<AnalysisDetail, 'actions'> & {
-    actions: Array<Omit<ProposedAction, 'evidence'>>;
-  }>;
-  results: Record<string, ExecutionResult>;
-}
-
-const DEFAULT_PRIVACY_EVIDENCE =
-  'Transcript evidence is kept in memory only and not persisted in localStorage.';
-
 class MockAnalysisService {
-  private items: RecentAnalysis[] = [];
-  private details: Record<string, AnalysisDetail> = {};
-  private results: Record<string, ExecutionResult> = {};
+  public readonly isMockMode = true;
+
+  private items: RecentAnalysis[] = INITIAL_MOCK_RECENT_ANALYSES.map((item) => ({ ...item }));
+  private details: Record<string, AnalysisDetail> = structuredClone(INITIAL_ANALYSIS_DETAILS);
+  private results: Record<string, ExecutionResult> = structuredClone(INITIAL_EXECUTION_RESULTS);
+  private nextMockIssueNumber = 140;
+
+  private wisprStatus: IntegrationConnectionStatus = {
+    connected: true,
+    connectedAccount: 'nishi.kasat@university.edu (Mock)',
+    expiresAt: null,
+    needsReauth: false,
+    message: null,
+    available: true,
+  };
+
+  private teamsStatus: IntegrationConnectionStatus = {
+    connected: true,
+    connectedAccount: 'nishi.kasat@university.edu (Mock)',
+    expiresAt: null,
+    needsReauth: false,
+    message: null,
+    available: true,
+  };
+
+  private projectDefaults: Record<string, ProjectTeamsDefault> = {
+    PM: {
+      projectKey: 'PM',
+      teamId: 'team-darn',
+      teamName: 'STAI344 Team 03 (DARN)',
+      channelId: 'chan-mom',
+      channelName: 'Minutes of Meeting',
+    },
+  };
 
   constructor() {
-    this.hydrate();
-  }
-
-  private hydrate(): void {
-    // Deep-clone built-in seeds first
-    this.items = INITIAL_MOCK_RECENT_ANALYSES.map((item) => ({ ...item }));
-    this.details = Object.fromEntries(
-      Object.entries(INITIAL_ANALYSIS_DETAILS).map(([k, detail]) => [
-        k,
-        {
-          ...detail,
-          actions: detail.actions.map((a) => ({ ...a })),
-          droppedActions: detail.droppedActions.map((d) => ({ ...d })),
-        },
-      ]),
-    );
-    this.results = Object.fromEntries(
-      Object.entries(INITIAL_EXECUTION_RESULTS).map(([k, res]) => [
-        k,
-        {
-          ...res,
-          outcomes: res.outcomes.map((o) => ({ ...o })),
-        },
-      ]),
-    );
-
-    if (typeof window === 'undefined') return;
+    // PRD Section 12: Never persist confidential transcripts or evidence in localStorage.
     try {
-      const raw = localStorage.getItem(PERSISTENCE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<PersistedMockState>;
-      if (Array.isArray(parsed.items)) {
-        this.items = parsed.items;
-      }
-      if (parsed.details && typeof parsed.details === 'object') {
-        for (const [id, persistedDetail] of Object.entries(parsed.details)) {
-          const seedDetail = INITIAL_ANALYSIS_DETAILS[id];
-          this.details[id] = {
-            ...persistedDetail,
-            actions: persistedDetail.actions.map((a) => {
-              const seedAction = seedDetail?.actions.find((sa) => sa.id === a.id);
-              return {
-                ...a,
-                evidence: seedAction?.evidence ?? DEFAULT_PRIVACY_EVIDENCE,
-              };
-            }),
-          };
-        }
-      }
-      if (parsed.results && typeof parsed.results === 'object') {
-        this.results = { ...this.results, ...parsed.results };
-      }
+      window.localStorage.removeItem('jira_copilot_mock_state_v1');
     } catch {
-      // Ignore malformed persisted mock state
+      // Ignore storage errors
     }
   }
 
-  private persist(): void {
-    if (typeof window === 'undefined') return;
-    try {
-      // Strip raw transcript evidence before writing to localStorage
-      const sanitizedDetails: PersistedMockState['details'] = {};
-      for (const [id, detail] of Object.entries(this.details)) {
-        sanitizedDetails[id] = {
-          ...detail,
-          actions: detail.actions.map((action) => {
-            const { evidence: _omitted, ...rest } = action;
-            void _omitted;
-            return rest;
-          }),
-        };
-      }
-      const payload: PersistedMockState = {
-        items: this.items,
-        details: sanitizedDetails,
-        results: this.results,
-      };
-      localStorage.setItem(PERSISTENCE_KEY, JSON.stringify(payload));
-    } catch {
-      // Ignore storage quota errors
-    }
+  async getHealth(): Promise<{ healthy: boolean }> {
+    return { healthy: true };
+  }
+
+  async getProjects(): Promise<JiraProjectOption[]> {
+    return MOCK_JIRA_PROJECTS;
   }
 
   async getRecentAnalyses(variant: MockViewVariant = 'default'): Promise<RecentAnalysis[]> {
     if (variant === 'loading') {
-      return new Promise(() => {
-        // Keeps pending indefinitely for UI inspection of loading state
-      });
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 120));
     }
 
+    if (variant === 'empty') return [];
     if (variant === 'error') {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      throw new Error('Mock Service Error: Unable to fetch analyses from mock store.');
+      throw new Error('Simulated mock error while loading recent analyses.');
     }
 
-    if (variant === 'empty') {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      return [];
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 150));
     return this.items.map((item) => ({ ...item }));
   }
 
@@ -429,170 +487,139 @@ class MockAnalysisService {
   }
 
   async getAnalysisById(id: string): Promise<AnalysisDetail | null> {
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const detail = this.details[id];
     if (!detail) return null;
-    return {
-      ...detail,
-      actions: detail.actions.map((a) => ({ ...a })),
-      droppedActions: detail.droppedActions.map((d) => ({ ...d })),
-    };
+    return structuredClone(detail);
   }
 
-  getEligibleIssues(projectKey?: string): JiraIssueOption[] {
-    if (!projectKey) return [...MOCK_ELIGIBLE_ISSUES];
-    const matching = MOCK_ELIGIBLE_ISSUES.filter((i) => i.key.startsWith(`${projectKey}-`));
-    return matching.length > 0 ? matching : [...MOCK_ELIGIBLE_ISSUES];
+  async getProjectRoster(projectKey?: string): Promise<ProjectRosterMember[]> {
+    void projectKey;
+    return MOCK_PROJECT_ROSTER;
   }
 
-  getProjectRoster(): ProjectRosterMember[] {
-    return [...MOCK_PROJECT_ROSTER];
+  async getEligibleIssues(projectKey?: string): Promise<JiraIssueOption[]> {
+    if (!projectKey) return MOCK_ELIGIBLE_ISSUES;
+    const projectIssues = MOCK_ELIGIBLE_ISSUES.filter((i) => i.key.startsWith(`${projectKey}-`));
+    return projectIssues.length > 0 ? projectIssues : MOCK_ELIGIBLE_ISSUES;
   }
 
-  getPermittedTransitions(): string[] {
-    return [...MOCK_PERMITTED_TRANSITIONS];
+  getPermittedTransitions(): TargetStatus[] {
+    return MOCK_PERMITTED_TRANSITIONS;
   }
 
   async setActionReviewState(
     analysisId: string,
     actionId: string,
-    reviewState: ReviewState,
+    state: 'approved' | 'rejected',
   ): Promise<AnalysisDetail> {
+    await new Promise((resolve) => setTimeout(resolve, 80));
     const detail = this.details[analysisId];
-    if (!detail) {
-      throw new Error('Analysis not found.');
-    }
+    if (!detail) throw new Error(`Analysis "${analysisId}" not found.`);
     const action = detail.actions.find((a) => a.id === actionId);
-    if (!action) {
-      throw new Error('Proposed action not found.');
+    if (!action) throw new Error(`Action "${actionId}" not found.`);
+    if (action.reviewState === 'applied' || action.reviewState === 'failed') {
+      throw new Error(`Cannot modify an action that is already ${action.reviewState}.`);
     }
-    action.reviewState = reviewState;
-    this.persist();
-    return {
-      ...detail,
-      actions: detail.actions.map((a) => ({ ...a })),
-      droppedActions: detail.droppedActions.map((d) => ({ ...d })),
-    };
+    action.reviewState = state;
+    return structuredClone(detail);
   }
 
   async editProposedAction(
     analysisId: string,
     actionId: string,
     updates: {
-      summary: string;
+      summary?: string;
       description?: string;
       issueKey?: string;
-      assignee: string;
+      assignee?: string;
       toStatus?: string;
+      blocker?: string;
     },
   ): Promise<AnalysisDetail> {
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const detail = this.details[analysisId];
-    if (!detail) {
-      throw new Error('Analysis not found.');
-    }
+    if (!detail) throw new Error(`Analysis "${analysisId}" not found.`);
     const action = detail.actions.find((a) => a.id === actionId);
-    if (!action) {
-      throw new Error('Proposed action not found.');
-    }
+    if (!action) throw new Error(`Action "${actionId}" not found.`);
 
-    action.summary = updates.summary.trim() || action.summary;
-    if (updates.description !== undefined) {
-      action.description = updates.description;
-    }
-    if (action.actionType !== 'create_issue' && updates.issueKey !== undefined) {
+    if (updates.summary !== undefined) action.summary = updates.summary.trim();
+    if (updates.description !== undefined) action.description = updates.description.trim() || undefined;
+    if (updates.issueKey !== undefined) {
       action.issueKey = updates.issueKey;
+      const matched = MOCK_ELIGIBLE_ISSUES.find((i) => i.key === updates.issueKey);
+      if (matched) {
+        action.fromStatus = matched.currentStatus;
+      }
     }
-    action.assignee = updates.assignee;
-    if (action.actionType === 'transition_issue' && updates.toStatus !== undefined) {
-      action.toStatus = updates.toStatus;
-    }
+    if (updates.assignee !== undefined) action.assignee = updates.assignee;
+    if (updates.toStatus !== undefined) action.toStatus = updates.toStatus;
+    if (updates.blocker !== undefined) action.blocker = updates.blocker.trim() || undefined;
 
-    // PRD rule: Editing an approved action resets its approval state to Pending
+    // PRD Section 14: Editing an approved action clears approval and requires explicit reapproval.
     if (action.reviewState === 'approved') {
       action.reviewState = 'pending';
     }
 
-    this.persist();
-    return {
-      ...detail,
-      actions: detail.actions.map((a) => ({ ...a })),
-      droppedActions: detail.droppedActions.map((d) => ({ ...d })),
-    };
+    return structuredClone(detail);
   }
 
   async applyApprovedActions(
     analysisId: string,
     mode: MockExecutionMode = 'partial',
   ): Promise<ExecutionResult> {
-    const detail = this.details[analysisId];
-    if (!detail) {
-      throw new Error('Analysis record could not be found.');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    if (mode === 'error') {
+      throw new Error('Simulated Jira MCP gateway error (503). No actions were written.');
     }
+
+    const detail = this.details[analysisId];
+    if (!detail) throw new Error(`Analysis "${analysisId}" not found.`);
 
     const approvedActions = detail.actions.filter((a) => a.reviewState === 'approved');
     if (approvedActions.length === 0) {
-      throw new Error('At least one action must be approved before applying.');
+      throw new Error('There are no approved actions to apply.');
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 900));
-
-    if (mode === 'error') {
-      throw new Error(
-        'Mock execution failed before committing changes. Your review decisions have been preserved.',
-      );
-    }
-
-    let nextIssueSeq = 70;
     const outcomes: ActionExecutionResult[] = approvedActions.map((action, index) => {
-      let shouldFail = false;
-      if (mode === 'failure') {
-        shouldFail = true;
-      } else if (mode === 'partial') {
-        if (action.actionType === 'flag_blocker') {
-          shouldFail = true;
-        } else if (
-          approvedActions.length > 1 &&
-          !approvedActions.some((a) => a.actionType === 'flag_blocker') &&
-          index === approvedActions.length - 1
-        ) {
-          shouldFail = true;
-        }
-      }
+      const shouldFail =
+        mode === 'failure' || (mode === 'partial' && index === approvedActions.length - 1 && approvedActions.length > 1);
 
-      const assignedKey =
+      const resolvedKey =
         action.actionType === 'create_issue'
-          ? `${detail.projectKey}-${nextIssueSeq++} (Mock)`
-          : `${action.issueKey ?? `${detail.projectKey}-50`} (Mock)`;
-
-      const detailText = this.buildOutcomeDetailText(action);
+          ? `${detail.projectKey}-${this.nextMockIssueNumber++}`
+          : action.issueKey ?? `${detail.projectKey}-101`;
 
       if (shouldFail) {
+        action.reviewState = 'failed';
         return {
           actionId: action.id,
           actionType: action.actionType,
           summary: action.summary,
           outcome: 'failed',
-          jiraIssueKey: action.actionType === 'create_issue' ? undefined : assignedKey,
-          verificationStatus: 'Not Applied',
-          verificationDetail: 'Mock read-back confirmed no changes were written for this action.',
-          failureReason:
-            action.actionType === 'flag_blocker'
-              ? 'Mock Jira validation rejected flag operation: insufficient project permission to add impediment flag.'
-              : 'Mock Jira execution timed out during isolated transaction; item remains in prior state.',
-          recommendation: 'Retry manually in Jira or verify project workflow permissions.',
-          detailText,
+          jiraIssueKey: action.issueKey,
+          verifiedReadback: false,
+          verificationStatus: 'Failed',
+          verificationDetail: 'Mock execution failed.',
+          failureReason: 'Simulated Jira write permission error (Mock).',
+          safeErrorCode: 'JIRA_PERMISSION_DENIED',
+          appliedAt: new Date().toISOString(),
         };
       }
 
+      action.reviewState = 'applied';
       return {
         actionId: action.id,
         actionType: action.actionType,
         summary: action.summary,
         outcome: 'success',
-        jiraIssueKey: assignedKey,
+        jiraIssueKey: resolvedKey,
+        jiraUrl: `https://example.atlassian.net/browse/${resolvedKey}`,
+        verifiedReadback: true,
         verificationStatus: 'Verified (Mock Read-Back)',
-        verificationDetail: this.buildVerificationText(action, assignedKey),
-        detailText,
+        verificationDetail: `Mock read-back confirmed ${resolvedKey} in Jira.`,
+        appliedAt: new Date().toISOString(),
       };
     });
 
@@ -613,92 +640,76 @@ class MockAnalysisService {
     const executionResult: ExecutionResult = {
       analysisId,
       meetingTitle: detail.title,
+      meetingType: detail.meetingType,
       meetingDate: detail.date,
       projectKey: detail.projectKey,
       projectName: detail.projectName,
+      transcript: detail.transcript,
       overallStatus,
       overallStatusLabel,
       successfulCount,
       failedCount,
       totalExecuted,
-      executedAt: new Date().toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      }),
+      executedAt: new Date().toISOString(),
       outcomes,
+      teamsPost: detail.teamsPost,
     };
 
     this.results[analysisId] = executionResult;
-
-    // Update detail & summary item status
     detail.status = successfulCount > 0 ? 'applied' : 'failed';
-    detail.statusLabel = successfulCount > 0 ? 'Applied' : 'Execution Failed';
+    detail.statusLabel = successfulCount > 0 ? 'Applied' : 'Failed';
 
     const listItem = this.items.find((item) => item.id === analysisId);
     if (listItem) {
-      listItem.status = successfulCount > 0 ? 'applied' : 'failed';
-      listItem.statusLabel = successfulCount > 0 ? 'Applied' : 'Execution Failed';
+      listItem.status = detail.status;
+      listItem.statusLabel = detail.statusLabel;
       listItem.syncedCount = successfulCount;
       listItem.totalCount = totalExecuted;
       listItem.resultsRoute = `/analysis/${analysisId}/results`;
-      delete listItem.failureReason;
-      if (successfulCount === 0) {
-        listItem.failureReason = `0 of ${totalExecuted} approved actions succeeded`;
-      }
     }
 
-    this.persist();
-    return {
-      ...executionResult,
-      outcomes: executionResult.outcomes.map((o) => ({ ...o })),
-    };
+    return structuredClone(executionResult);
   }
 
   async getExecutionResult(analysisId: string): Promise<ExecutionResult | null> {
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    const result = this.results[analysisId];
-    if (!result) return null;
-    return {
-      ...result,
-      outcomes: result.outcomes.map((o) => ({ ...o })),
-    };
-  }
-
-  private buildOutcomeDetailText(action: ProposedAction): string {
-    switch (action.actionType) {
-      case 'create_issue':
-        return `New ${action.issueType ?? 'Task'} • Assignee: ${action.assignee}`;
-      case 'update_issue':
-        return `Assignee: ${action.previousAssignee ?? 'Unassigned'} → ${action.assignee}`;
-      case 'transition_issue':
-        return `${action.fromStatus ?? 'To Do'} → ${action.toStatus ?? 'In Review'}`;
-      case 'flag_blocker':
-        return `Flag blocker: ${action.description ?? 'Blocked'}`;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const existing = this.results[analysisId];
+    if (existing) {
+      return structuredClone(existing);
     }
-  }
 
-  private buildVerificationText(action: ProposedAction, key: string): string {
-    switch (action.actionType) {
-      case 'create_issue':
-        return `Mock read-back verified new issue ${key} exists in project backlog.`;
-      case 'update_issue':
-        return `Mock read-back verified ${key} assignee updated to ${action.assignee}.`;
-      case 'transition_issue':
-        return `Mock read-back verified ${key} transitioned to ${action.toStatus ?? 'In Review'}.`;
-      case 'flag_blocker':
-        return `Mock read-back verified impediment flag applied to ${key}.`;
+    const detail = this.details[analysisId];
+    if (!detail) return null;
+
+    const allRejectedOrEmpty =
+      detail.actions.length === 0 || detail.actions.every((a) => a.reviewState === 'rejected');
+    if (allRejectedOrEmpty || detail.teamsPost) {
+      return {
+        analysisId: detail.id,
+        meetingTitle: detail.title,
+        meetingType: detail.meetingType,
+        meetingDate: detail.date,
+        projectKey: detail.projectKey,
+        projectName: detail.projectName,
+        transcript: detail.transcript,
+        overallStatus: 'complete_success',
+        overallStatusLabel: 'No Jira Changes Applied',
+        successfulCount: 0,
+        failedCount: 0,
+        totalExecuted: 0,
+        executedAt: '',
+        outcomes: [],
+        teamsPost: detail.teamsPost,
+      };
     }
+
+    return null;
   }
 
   async retryAnalysis(id: string): Promise<RecentAnalysis> {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const target = this.items.find((item) => item.id === id);
-    if (!target) {
-      throw new Error(`Analysis with ID ${id} not found.`);
-    }
+    if (!target) throw new Error(`Analysis with ID ${id} not found.`);
 
     target.status = 'ready';
     target.statusLabel = 'Ready for Review';
@@ -712,14 +723,17 @@ class MockAnalysisService {
       this.details[target.id] = this.createGeneratedDetail(
         target.id,
         target.title,
+        target.meetingType,
         target.date,
         target.projectKey,
         target.projectName,
         false,
+        target.source,
+        target.sourceNoteId,
+        '',
       );
     }
 
-    this.persist();
     return { ...target };
   }
 
@@ -727,32 +741,20 @@ class MockAnalysisService {
     data: AnalysisFormData,
     simulateFailure = false,
   ): Promise<AnalysisSubmissionResult> {
-    if (!data.meetingTitle.trim()) {
-      throw new Error('Meeting title is required.');
-    }
-    if (!data.meetingDate.trim()) {
-      throw new Error('Meeting date is required.');
-    }
-    if (!data.jiraProject.trim()) {
-      throw new Error('Please select a target Jira project.');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    if (simulateFailure) {
+      throw new Error(
+        'Input guardrail or AI pipeline rejected the request (Simulated Mock Failure).',
+      );
     }
 
     const trimmedNotes = data.transcriptText.trim();
     if (!trimmedNotes) {
       throw new Error('Meeting transcript or notes cannot be empty.');
     }
-    if (trimmedNotes.length > 15000) {
-      throw new Error(
-        `Transcript exceeds the maximum allowed length of 15,000 characters (current: ${trimmedNotes.length.toLocaleString()}).`,
-      );
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    if (simulateFailure) {
-      throw new Error(
-        'Simulated Pipeline Failure: AST structural validation rejected unverified ticket keys. Please review transcript syntax and retry.',
-      );
+    if (data.transcriptText.length > 15000) {
+      throw new Error('Transcript exceeds the maximum allowed length of 15,000 characters.');
     }
 
     const baseSlug =
@@ -767,28 +769,38 @@ class MockAnalysisService {
     const projectName =
       MOCK_JIRA_PROJECTS.find((p) => p.key === data.jiraProject)?.name ?? data.jiraProject;
 
-    const formattedDate = this.formatDateDisplay(data.meetingDate);
+    const isNothingActionable = trimmedNotes.toLowerCase().includes('nothing actionable');
     const fallbackUsed = trimmedNotes.toLowerCase().includes('fallback');
 
     const detail = this.createGeneratedDetail(
       uniqueSlug,
       data.meetingTitle.trim(),
-      formattedDate,
+      data.meetingType,
+      data.meetingDate,
       data.jiraProject,
       projectName,
       fallbackUsed,
-      trimmedNotes,
+      data.source,
+      data.sourceNoteId,
+      data.transcriptText,
+      isNothingActionable,
     );
     this.details[uniqueSlug] = detail;
 
     const newEntry: RecentAnalysis = {
       id: uniqueSlug,
       title: data.meetingTitle.trim(),
+      meetingType: data.meetingType,
+      source: data.source,
+      sourceNoteId: data.sourceNoteId,
       projectKey: data.jiraProject,
       projectName,
-      date: formattedDate,
+      date: data.meetingDate,
       time: 'Just now',
-      transcriptLengthDesc: `${Math.max(1, Math.round(trimmedNotes.split(/\s+/).length))} words`,
+      transcriptLengthDesc:
+        data.source === 'wispr_flow'
+          ? 'Wispr Flow'
+          : `${Math.max(1, Math.round(trimmedNotes.split(/\s+/).length))} words`,
       status: 'ready',
       statusLabel: 'Ready for Review',
       proposalsCount: detail.actions.length,
@@ -798,39 +810,251 @@ class MockAnalysisService {
     };
 
     this.items = [newEntry, ...this.items];
-    this.persist();
 
     return {
       id: uniqueSlug,
       meetingTitle: data.meetingTitle.trim(),
       jiraProject: data.jiraProject,
+      status: 'ready',
       createdAt: new Date().toISOString(),
     };
   }
 
-  private formatDateDisplay(isoDate: string): string {
-    const parsed = new Date(`${isoDate}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) return isoDate;
-    return parsed.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
+  // ============================================================================
+  // Wispr Flow Mock Methods
+  // ============================================================================
+
+  async getWisprStatus(): Promise<IntegrationConnectionStatus> {
+    return { ...this.wisprStatus };
+  }
+
+  async connectWispr(): Promise<{ authorizationUrl: string; state: string }> {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    this.wisprStatus = {
+      connected: true,
+      connectedAccount: 'nishi.kasat@university.edu (Mock)',
+      expiresAt: null,
+      needsReauth: false,
+      message: null,
+      available: true,
+    };
+    return { authorizationUrl: '#mock-wispr-connected', state: 'mock-state' };
+  }
+
+  async disconnectWispr(): Promise<{ disconnected: boolean; message: string }> {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    this.wisprStatus = {
+      connected: false,
+      connectedAccount: null,
+      expiresAt: null,
+      needsReauth: false,
+      message: 'Disconnected Wispr Flow account (Mock).',
+      available: true,
+    };
+    return { disconnected: true, message: 'Disconnected Wispr Flow account (Mock).' };
+  }
+
+  async listWisprNotes(): Promise<WisprNotesListResult> {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    if (!this.wisprStatus.connected || this.wisprStatus.needsReauth) {
+      throw new Error('Wispr Flow is not connected or sign-in expired.');
+    }
+    return {
+      connected: true,
+      notes: MOCK_WISPR_NOTES.map((n) => ({
+        noteId: n.noteId,
+        title: n.title,
+        date: n.date,
+        duration: n.duration,
+        durationSeconds: n.durationSeconds,
+        alreadyImported: n.alreadyImported,
+        alreadyImportedMeetingId: n.alreadyImportedMeetingId,
+      })),
+      emptyHint: null,
+    };
+  }
+
+  async getWisprNote(noteId: string): Promise<WisprNoteDetail> {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const found = MOCK_WISPR_NOTES.find((n) => n.noteId === noteId);
+    if (!found) {
+      throw new Error(`Wispr Flow note "${noteId}" not found.`);
+    }
+    if (!found.summary.trim()) {
+      throw new Error('Imported Wispr Flow note is empty and cannot be analysed.');
+    }
+    return { ...found };
+  }
+
+  // ============================================================================
+  // Microsoft Teams Mock Methods
+  // ============================================================================
+
+  async getIntegrationsOverview(): Promise<IntegrationsOverview> {
+    return {
+      wisprFlow: { ...this.wisprStatus },
+      microsoftTeams: { ...this.teamsStatus },
+      projectTeamsDefaults: Object.values(this.projectDefaults),
+    };
+  }
+
+  async getTeamsStatus(): Promise<IntegrationConnectionStatus> {
+    return { ...this.teamsStatus };
+  }
+
+  async connectTeams(): Promise<{ authorizationUrl: string; state: string }> {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    this.teamsStatus = {
+      connected: true,
+      connectedAccount: 'nishi.kasat@university.edu (Mock)',
+      expiresAt: null,
+      needsReauth: false,
+      message: null,
+      available: true,
+    };
+    return { authorizationUrl: '#mock-teams-connected', state: 'mock-state' };
+  }
+
+  async disconnectTeams(): Promise<{ disconnected: boolean; message: string }> {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    this.teamsStatus = {
+      connected: false,
+      connectedAccount: null,
+      expiresAt: null,
+      needsReauth: false,
+      message: 'Disconnected Microsoft Teams account (Mock).',
+      available: true,
+    };
+    return { disconnected: true, message: 'Disconnected Microsoft Teams account (Mock).' };
+  }
+
+  async listTeamsTeams(): Promise<TeamsTeam[]> {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    if (!this.teamsStatus.connected) {
+      throw new Error('Microsoft Teams is not connected.');
+    }
+    return MOCK_TEAMS_LIST;
+  }
+
+  async listTeamsChannels(teamId: string): Promise<TeamsChannel[]> {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    if (!this.teamsStatus.connected) {
+      throw new Error('Microsoft Teams is not connected.');
+    }
+    return MOCK_TEAMS_CHANNELS[teamId] ?? [];
+  }
+
+  async getProjectTeamsDefault(projectKey: string): Promise<ProjectTeamsDefault | null> {
+    return this.projectDefaults[projectKey.toUpperCase()] ?? null;
+  }
+
+  async saveProjectTeamsDefault(
+    projectKey: string,
+    teamId: string,
+    channelId: string,
+    teamName?: string,
+    channelName?: string,
+  ): Promise<ProjectTeamsDefault> {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const entry: ProjectTeamsDefault = {
+      projectKey: projectKey.toUpperCase(),
+      teamId,
+      teamName: teamName ?? MOCK_TEAMS_LIST.find((t) => t.id === teamId)?.displayName,
+      channelId,
+      channelName:
+        channelName ??
+        (MOCK_TEAMS_CHANNELS[teamId] ?? []).find((c) => c.id === channelId)?.displayName,
+    };
+    this.projectDefaults[entry.projectKey] = entry;
+    return entry;
+  }
+
+  async postMeetingToTeams(
+    meetingId: string,
+    teamId: string,
+    channelId: string,
+  ): Promise<TeamsPostInfo> {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    if (!this.teamsStatus.connected) {
+      throw new Error('Microsoft Teams is not connected.');
+    }
+    const detail = this.details[meetingId];
+    if (!detail) {
+      throw new Error(`Meeting "${meetingId}" not found.`);
+    }
+
+    // PRD Section 11.2: At most once per channel; repeated request returns stored link.
+    if (detail.teamsPost && detail.teamsPost.channelId === channelId) {
+      return { ...detail.teamsPost };
+    }
+
+    const teamName = MOCK_TEAMS_LIST.find((t) => t.id === teamId)?.displayName ?? teamId;
+    const channelName =
+      (MOCK_TEAMS_CHANNELS[teamId] ?? []).find((c) => c.id === channelId)?.displayName ?? channelId;
+
+    const postInfo: TeamsPostInfo = {
+      meetingId,
+      teamId,
+      channelId,
+      teamName,
+      channelName,
+      messageId: `mock-msg-${Date.now()}`,
+      webUrl: `https://teams.microsoft.com/l/message/${encodeURIComponent(channelId)}/mock-${meetingId}`,
+      postedBy: this.teamsStatus.connectedAccount ?? 'Mock User',
+      postedAt: new Date().toISOString(),
+    };
+
+    detail.teamsPost = postInfo;
+    if (this.results[meetingId]) {
+      this.results[meetingId].teamsPost = postInfo;
+    }
+    const listItem = this.items.find((i) => i.id === meetingId);
+    if (listItem) {
+      listItem.teamsPosted = true;
+      listItem.teamsPostUrl = postInfo.webUrl;
+    }
+
+    return { ...postInfo };
+  }
+
+  async getShellConnectionStatus(): Promise<ShellConnectionStatus> {
+    return {
+      mode: 'mock',
+      apiHealthy: true,
+      jiraStatus: 'unknown',
+      jiraLabel: 'Mock mode (no live Jira)',
+      wisprStatus: this.wisprStatus.needsReauth
+        ? 'expired'
+        : this.wisprStatus.connected
+          ? 'connected'
+          : 'disconnected',
+      wisprLabel: this.wisprStatus.connected ? 'Connected (Mock)' : 'Not connected',
+      teamsStatus: this.teamsStatus.needsReauth
+        ? 'expired'
+        : this.teamsStatus.connected
+          ? 'connected'
+          : 'disconnected',
+      teamsLabel: this.teamsStatus.connected ? 'Connected (Mock)' : 'Not connected',
+    };
   }
 
   private createGeneratedDetail(
     id: string,
     title: string,
+    meetingType: AnalysisFormData['meetingType'],
     date: string,
     projectKey: string,
     projectName: string,
     fallbackUsed: boolean,
-    transcriptText = '',
+    source: AnalysisFormData['source'],
+    sourceNoteId: string | null,
+    transcriptText: string,
+    nothingActionable = false,
   ): AnalysisDetail {
-    const eligible = this.getEligibleIssues(projectKey);
-    const firstIssue = eligible[0]?.key ?? `${projectKey}-101`;
-    const secondIssue = eligible[1]?.key ?? `${projectKey}-102`;
-    const thirdIssue = eligible[2]?.key ?? `${projectKey}-103`;
+    const eligible = MOCK_ELIGIBLE_ISSUES.filter((i) => i.key.startsWith(`${projectKey}-`));
+    const firstIssue = eligible[0]?.key ?? 'PM-55';
+    const secondIssue = eligible[1]?.key ?? 'PM-56';
+    const thirdIssue = eligible[2]?.key ?? 'PM-58';
 
     const firstLine =
       transcriptText
@@ -841,67 +1065,83 @@ class MockAnalysisService {
     return {
       id,
       title,
+      meetingType,
       date,
       projectKey,
       projectName,
+      transcript: transcriptText,
+      source,
+      sourceNoteId,
       status: 'ready',
       statusLabel: 'Ready for Review',
+      model: fallbackUsed ? 'qwen2.5:7b-instruct' : 'qwen/qwen3.8-27b',
       fallbackUsed,
       fallbackReason: fallbackUsed
-        ? 'Fallback extraction was used for this mock analysis. Please review all proposed actions before applying.'
+        ? 'Produced by offline laptop fallback model (qwen2.5:7b-instruct). Review carefully.'
         : undefined,
-      actions: [
-        {
-          id: `${id}-act-1`,
-          actionType: 'create_issue',
-          summary: `Follow up on ${title} action items`,
-          description: 'Create new task from submitted meeting notes.',
-          issueType: 'Task',
-          assignee: 'Nishi Kasat',
-          evidence: `“${firstLine.slice(0, 140)}”`,
-          reviewState: 'pending',
-        },
-        {
-          id: `${id}-act-2`,
-          actionType: 'update_issue',
-          issueKey: firstIssue,
-          summary: eligible[0]?.summary ?? 'Update issue owner',
-          description: 'Assign owner based on meeting discussion.',
-          assignee: 'Arya Yadav',
-          previousAssignee: eligible[0]?.currentAssignee ?? 'Unassigned',
-          evidence: '“Assigned ownership during the meeting review.”',
-          reviewState: 'pending',
-        },
-        {
-          id: `${id}-act-3`,
-          actionType: 'transition_issue',
-          issueKey: secondIssue,
-          summary: eligible[1]?.summary ?? 'Advance workflow status',
-          assignee: 'Devon Reed',
-          fromStatus: eligible[1]?.currentStatus ?? 'To Do',
-          toStatus: 'In Progress',
-          evidence: '“Work has started and is moving into active progress.”',
-          reviewState: 'pending',
-        },
-        {
-          id: `${id}-act-4`,
-          actionType: 'flag_blocker',
-          issueKey: thirdIssue,
-          summary: eligible[2]?.summary ?? 'Flag dependency blocker',
-          description: 'Waiting on upstream API verification',
-          assignee: 'Maya Lin',
-          evidence: '“Blocked until upstream verification completes.”',
-          reviewState: 'pending',
-        },
-      ],
-      droppedActions: [
-        {
-          id: `${id}-drop-1`,
-          summary: 'Unverified sprint velocity adjustment',
-          reason:
-            'Rejected by validation: Action type is outside the supported Jira Copilot v1.0 schema.',
-        },
-      ],
+      actions: nothingActionable
+        ? []
+        : [
+            {
+              id: `${id}-act-1`,
+              meetingId: id,
+              actionType: 'create_issue',
+              summary: `Follow up on ${title}`,
+              description: 'Create new task in backlog from meeting notes.',
+              issueType: 'Task',
+              assignee: 'Nishi Kasat',
+              evidence: firstLine.slice(0, 140),
+              reviewState: 'pending',
+            },
+            {
+              id: `${id}-act-2`,
+              meetingId: id,
+              actionType: 'update_issue',
+              issueKey: firstIssue,
+              summary: eligible[0]?.summary ?? 'Update issue owner',
+              description: 'Assign owner based on meeting discussion.',
+              assignee: 'Arya Yadav',
+              previousAssignee: eligible[0]?.currentAssignee ?? 'Unassigned',
+              evidence: 'Assigned ownership during the meeting review.',
+              reviewState: 'pending',
+            },
+            {
+              id: `${id}-act-3`,
+              meetingId: id,
+              actionType: 'transition_issue',
+              issueKey: secondIssue,
+              summary: eligible[1]?.summary ?? 'Advance workflow status',
+              assignee: 'Devon Reed',
+              fromStatus: eligible[1]?.currentStatus ?? 'To Do',
+              toStatus: 'In Progress',
+              evidence: 'Work has started and is moving into active progress.',
+              reviewState: 'pending',
+            },
+            {
+              id: `${id}-act-4`,
+              meetingId: id,
+              actionType: 'flag_blocker',
+              issueKey: thirdIssue,
+              summary: eligible[2]?.summary ?? 'Flag dependency blocker',
+              blocker: 'Waiting on upstream API verification',
+              description: 'Waiting on upstream API verification',
+              assignee: 'Maya Lin',
+              evidence: 'Blocked until upstream verification completes.',
+              reviewState: 'pending',
+            },
+          ],
+      droppedActions: nothingActionable
+        ? []
+        : [
+            {
+              id: `${id}-drop-1`,
+              actionType: 'update_issue',
+              issueKey: `${projectKey}-999`,
+              summary: `Update ${projectKey}-999`,
+              reason: `${projectKey}-999 is not an existing open ticket.`,
+            },
+          ],
+      teamsPost: null,
     };
   }
 }
