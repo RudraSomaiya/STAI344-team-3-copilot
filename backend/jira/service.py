@@ -324,6 +324,87 @@ class JiraIssueService:
             applied_at=timestamp,
         )
 
+    @staticmethod
+    def _flatten_adf_text(value: Any) -> str:
+        """Extract plain text from either a string description or an Atlassian ADF dict."""
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value
+        if isinstance(value, dict):
+            parts: List[str] = []
+            text_val = value.get("text")
+            if isinstance(text_val, str):
+                parts.append(text_val)
+            content = value.get("content")
+            if isinstance(content, list):
+                parts.extend(JiraIssueService._flatten_adf_text(item) for item in content)
+            return " ".join(p for p in parts if p)
+        if isinstance(value, list):
+            return " ".join(JiraIssueService._flatten_adf_text(item) for item in value if item)
+        return str(value)
+
+    def _assignee_matches(self, readback_data: Dict[str, Any], expected_account_id: str) -> bool:
+        """Check whether read-back assignee data matches the expected Jira accountId/roster user."""
+        raw_assignee = find_first_key(readback_data, "assignee")
+        if raw_assignee is None:
+            return False
+
+        candidates: set[str] = set()
+        if isinstance(raw_assignee, str):
+            clean = raw_assignee.strip().lower()
+            if clean:
+                candidates.add(clean)
+        elif isinstance(raw_assignee, dict):
+            for key in ("accountId", "displayName", "name", "key", "emailAddress"):
+                val = raw_assignee.get(key)
+                if val is not None and str(val).strip():
+                    candidates.add(str(val).strip().lower())
+
+        if not candidates:
+            return False
+
+        expected_clean = expected_account_id.strip().lower()
+        if expected_clean in candidates:
+            return True
+
+        # Allow displayName/roster lookup fallback when Jira response omits accountId.
+        for member_name, mapped_id in self.config.roster_mapping.items():
+            if mapped_id and mapped_id.strip().lower() == expected_clean:
+                if member_name.strip().lower() in candidates:
+                    return True
+        return False
+
+    def _verify_expected_fields(
+        self,
+        plan: ActionMappingPlan,
+        readback_data: Optional[Dict[str, Any]],
+        *,
+        is_update: bool = False,
+    ) -> Optional[str]:
+        """Verify read-back issue fields match expected values; return mismatch message or None."""
+        data = readback_data or {}
+        prefix = "Read-back verification mismatch on update" if is_update else "Read-back verification mismatch"
+
+        if "summary" in plan.expected_values and plan.expected_values["summary"]:
+            expected_summary = str(plan.expected_values["summary"]).strip()
+            readback_summary = find_first_key(data, "summary")
+            if not readback_summary or expected_summary.lower() not in str(readback_summary).strip().lower():
+                return f"{prefix}: expected summary '{expected_summary}', got '{readback_summary}'."
+
+        if "description" in plan.expected_values and plan.expected_values["description"]:
+            expected_desc = str(plan.expected_values["description"]).strip()
+            actual_desc = self._flatten_adf_text(find_first_key(data, "description")).strip()
+            if not actual_desc or expected_desc.lower() not in actual_desc.lower():
+                return f"{prefix}: expected description mismatch."
+
+        expected_assignee = plan.expected_values.get("assignee")
+        if expected_assignee:
+            if not self._assignee_matches(data, str(expected_assignee)):
+                return f"{prefix}: expected assignee '{expected_assignee}' did not match read-back."
+
+        return None
+
     async def _verify_action_state(
         self,
         plan: ActionMappingPlan,
@@ -343,8 +424,7 @@ class JiraIssueService:
                 if isinstance(issues, list) and issues:
                     found_issue = issues[0]
                     found_key = find_first_key(found_issue, "key")
-                    found_summary = find_first_key(found_issue, "summary")
-                    if found_key and expected_summary.lower() in str(found_summary).lower():
+                    if found_key and self._verify_expected_fields(plan, found_issue, is_update=False) is None:
                         jira_url = f"{self.config.jira_url}/browse/{found_key}" if self.config.jira_url else None
                         return True, JiraActionResult(
                             outcome="success",
@@ -370,18 +450,16 @@ class JiraIssueService:
             data = res.data
 
             if plan.action_type == "update":
-                if "summary" in plan.expected_values:
-                    current_sum = find_first_key(data, "summary")
-                    if current_sum and plan.expected_values["summary"].lower() in str(current_sum).lower():
-                        return True, JiraActionResult(
-                            outcome="success",
-                            action_type="update",
-                            action_id=action_id,
-                            jira_key=issue_key,
-                            verified_readback=True,
-                            details={"timeout_recovered": True},
-                            applied_at=timestamp,
-                        )
+                if self._verify_expected_fields(plan, data, is_update=True) is None:
+                    return True, JiraActionResult(
+                        outcome="success",
+                        action_type="update",
+                        action_id=action_id,
+                        jira_key=issue_key,
+                        verified_readback=True,
+                        details={"timeout_recovered": True},
+                        applied_at=timestamp,
+                    )
 
             elif plan.action_type == "transition":
                 target = plan.expected_values.get("target_status", "")
@@ -463,16 +541,15 @@ class JiraIssueService:
                 applied_at=timestamp,
             )
 
-        readback_summary = find_first_key(readback_res.data, "summary")
-        expected_summary = plan.expected_values.get("summary", "")
-        if readback_summary and expected_summary.lower() not in str(readback_summary).lower():
+        mismatch = self._verify_expected_fields(plan, readback_res.data, is_update=False)
+        if mismatch:
             return JiraActionResult(
                 outcome="failed",
                 action_type="create",
                 action_id=action_id,
                 jira_key=issue_key,
                 verified_readback=False,
-                error=f"Read-back verification mismatch: expected summary '{expected_summary}', got '{readback_summary}'.",
+                error=mismatch,
                 details={"safe_error_code": ERR_READBACK_FAILED},
                 applied_at=timestamp,
             )
@@ -542,20 +619,18 @@ class JiraIssueService:
                 applied_at=timestamp,
             )
 
-        readback_data = readback_res.data or {}
-        if "summary" in plan.expected_values:
-            read_summary = find_first_key(readback_data, "summary")
-            if read_summary and plan.expected_values["summary"].lower() not in str(read_summary).lower():
-                return JiraActionResult(
-                    outcome="failed",
-                    action_type="update",
-                    action_id=action_id,
-                    jira_key=issue_key,
-                    verified_readback=False,
-                    error=f"Read-back summary mismatch on update: expected '{plan.expected_values['summary']}'.",
-                    details={"safe_error_code": ERR_READBACK_FAILED},
-                    applied_at=timestamp,
-                )
+        mismatch = self._verify_expected_fields(plan, readback_res.data or {}, is_update=True)
+        if mismatch:
+            return JiraActionResult(
+                outcome="failed",
+                action_type="update",
+                action_id=action_id,
+                jira_key=issue_key,
+                verified_readback=False,
+                error=mismatch,
+                details={"safe_error_code": ERR_READBACK_FAILED},
+                applied_at=timestamp,
+            )
 
         jira_url = f"{self.config.jira_url}/browse/{issue_key}" if self.config.jira_url else None
         return JiraActionResult(

@@ -14,6 +14,7 @@ Explicitly covers all 10 mandatory success and failure scenarios from the PRD an
 """
 
 import asyncio
+import json
 from typing import Any, Dict
 
 import pytest
@@ -269,3 +270,131 @@ async def test_scenario_10_readback_verification(jira_service: JiraIssueService,
     assert res.verified_readback is False
     assert res.details.get("safe_error_code") == ERR_READBACK_FAILED
     assert "Read-back verification mismatch" in res.error
+
+
+@pytest.mark.asyncio
+async def test_create_readback_fails_when_assignee_does_not_stick(jira_service: JiraIssueService, mock_transport):
+    """Create read-back fails if Jira returns an unassigned/different assignee than requested."""
+    orig_call_tool = mock_transport.call_tool
+
+    async def drop_assignee_on_get(name: str, arguments: Dict[str, Any]):
+        res = await orig_call_tool(name, arguments)
+        if name == "jira_get_issue" and not getattr(res, "is_error", False):
+            payload = json.loads(res.content[0].text)
+            payload["assignee"] = None
+            res.content[0].text = json.dumps(payload)
+        return res
+
+    mock_transport.call_tool = drop_assignee_on_get
+
+    res = await jira_service.create_issue(
+        project_key="TEST",
+        summary="Implement assignee readback guard",
+        assignee="Dakshya Hegde",
+    )
+    assert res.outcome == "failed"
+    assert res.verified_readback is False
+    assert "assignee" in res.error.lower()
+
+
+@pytest.mark.asyncio
+async def test_create_readback_accepts_jira_cloud_nested_assignee_object(jira_service: JiraIssueService, mock_transport):
+    """Create read-back succeeds when mcp-atlassian nests assignee displayName/accountId under fields."""
+    orig_call_tool = mock_transport.call_tool
+
+    async def nested_cloud_get(name: str, arguments: Dict[str, Any]):
+        res = await orig_call_tool(name, arguments)
+        if name == "jira_get_issue" and not getattr(res, "is_error", False):
+            payload = json.loads(res.content[0].text)
+            res.content[0].text = json.dumps(
+                {
+                    "key": payload["key"],
+                    "fields": {
+                        "summary": payload["summary"],
+                        "assignee": {"displayName": "Dakshya Hegde"},
+                    },
+                }
+            )
+        return res
+
+    mock_transport.call_tool = nested_cloud_get
+
+    res = await jira_service.create_issue(
+        project_key="TEST",
+        summary="Support Jira Cloud nested assignee object",
+        assignee="Dakshya Hegde",
+    )
+    assert res.outcome == "success"
+    assert res.verified_readback is True
+
+
+@pytest.mark.asyncio
+async def test_update_readback_fails_when_changed_description_or_assignee_mismatches(
+    jira_service: JiraIssueService, mock_transport
+):
+    """Update read-back checks changed description and assignee, not only summary."""
+    mock_transport.issues["TEST-201"] = {
+        "key": "TEST-201",
+        "summary": "Stable summary",
+        "description": "Old description",
+        "assignee": "712020:dakshya-account-id",
+        "status": {"name": "To Do"},
+        "issuetype": {"name": "Task"},
+        "labels": [],
+    }
+    orig_call_tool = mock_transport.call_tool
+
+    async def stale_assignee_get(name: str, arguments: Dict[str, Any]):
+        res = await orig_call_tool(name, arguments)
+        if name == "jira_get_issue" and not getattr(res, "is_error", False):
+            payload = json.loads(res.content[0].text)
+            payload["assignee"] = {"accountId": "712020:dakshya-account-id"}
+            res.content[0].text = json.dumps(payload)
+        return res
+
+    mock_transport.call_tool = stale_assignee_get
+    res = await jira_service.apply_action(
+        {"type": "update", "issue_key": "TEST-201", "assignee": "Arya", "description": "Updated body"}
+    )
+    assert res.outcome == "failed"
+    assert res.verified_readback is False
+    assert res.details.get("safe_error_code") == ERR_READBACK_FAILED
+
+
+@pytest.mark.asyncio
+async def test_update_assignee_only_recovers_after_timeout(jira_service: JiraIssueService, mock_transport):
+    """Read-before-retry recovers when an update only changes assignee (without changing summary)."""
+    mock_transport.issues["TEST-202"] = {
+        "key": "TEST-202",
+        "summary": "Unchanged title",
+        "description": None,
+        "assignee": "712020:dakshya-account-id",
+        "status": {"name": "In Progress"},
+        "issuetype": {"name": "Task"},
+        "labels": [],
+    }
+    orig_call_tool = mock_transport.call_tool
+
+    async def timeout_after_write(name: str, arguments: Dict[str, Any]):
+        if name == "jira_update_issue" and not getattr(timeout_after_write, "timed_out", False):
+            timeout_after_write.timed_out = True
+            mock_transport.issues["TEST-202"]["assignee"] = "712020:arya-account-id"
+            raise asyncio.TimeoutError("Transient update timeout after write succeeded")
+        res = await orig_call_tool(name, arguments)
+        if name == "jira_get_issue" and not getattr(res, "is_error", False):
+            payload = json.loads(res.content[0].text)
+            payload["fields"] = {
+                "summary": payload["summary"],
+                "assignee": {"accountId": payload["assignee"]},
+            }
+            res.content[0].text = json.dumps(payload)
+        return res
+
+    mock_transport.call_tool = timeout_after_write
+    res = await jira_service.apply_action(
+        {"type": "update", "issue_key": "TEST-202", "assignee": "Arya"},
+        timeout_seconds=0.1,
+    )
+    assert res.outcome == "success"
+    assert res.verified_readback is True
+    assert res.details.get("timeout_recovered") is True
