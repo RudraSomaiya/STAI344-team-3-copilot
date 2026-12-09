@@ -34,8 +34,13 @@ def process_meeting(meeting_id: str) -> None:
     store.save_snapshot(meeting_id, snapshot)
 
     try:
-        result = analyze(transcript=meeting.transcript, meeting_date=meeting.meeting_date,
-                         tickets=tickets, roster=roster)
+        result = analyze(
+            transcript=meeting.transcript,
+            meeting_date=meeting.meeting_date,
+            tickets=tickets,
+            roster=roster,
+            meeting_type=getattr(meeting, "meeting_type", None) or "standup",
+        )
     except AllModelsFailed as exc:
         logger.error("meeting=%s every model failed: %s", meeting_id, exc)
         fail("AI processing failed")

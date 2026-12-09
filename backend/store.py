@@ -85,13 +85,51 @@ def result_view(record: ResultRecord, action_type: str) -> dict:
 def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
     records = db.list_actions_for_meeting(meeting.id)
     types = {a.id: a.type for a in records}
+    actions = [action_view(a) for a in records if not a.problem_reason]
+    problems = [
+        {"action": {n: getattr(a, n) for n in ACTION_FIELDS}, "reason": a.problem_reason}
+        for a in records if a.problem_reason
+    ]
+    nothing = (
+        meeting.status == "ready"
+        and not actions
+        and not problems
+        and not meeting.error
+    )
+    teams_posts = [
+        {
+            "id": p.id,
+            "meeting_id": p.meeting_id,
+            "team_id": p.team_id,
+            "channel_id": p.channel_id,
+            "message_id": p.message_id,
+            "web_url": p.web_url,
+            "posted_by": p.posted_by,
+            "posted_at": p.posted_at,
+            "safe_error_code": p.safe_error_code,
+        }
+        for p in db.list_teams_posts_for_meeting(meeting.id)
+    ]
     return {
-        "id": meeting.id, "title": meeting.title, "meeting_date": meeting.meeting_date,
-        "project_key": meeting.project_key, "status": meeting.status,
-        "model": meeting.model, "error": meeting.error,
-        "actions": [action_view(a) for a in records if not a.problem_reason],
-        "problems": [{"action": {n: getattr(a, n) for n in ACTION_FIELDS}, "reason": a.problem_reason}
-                     for a in records if a.problem_reason],
-        "results": [result_view(r, types.get(r.action_id, "unknown"))
-                    for r in db.list_results_for_meeting(meeting.id)],
+        "id": meeting.id,
+        "title": meeting.title,
+        "meeting_date": meeting.meeting_date,
+        "project_key": meeting.project_key,
+        "status": meeting.status,
+        "meeting_type": getattr(meeting, "meeting_type", None) or "standup",
+        "source": getattr(meeting, "source", None) or "manual",
+        "source_note_id": getattr(meeting, "source_note_id", None),
+        "model": meeting.model,
+        "error": meeting.error,
+        "message": (
+            "Nothing actionable was found in the notes. Nothing will be written to Jira."
+            if nothing else None
+        ),
+        "actions": actions,
+        "problems": problems,
+        "results": [
+            result_view(r, types.get(r.action_id, "unknown"))
+            for r in db.list_results_for_meeting(meeting.id)
+        ],
+        "teams_posts": teams_posts,
     }
