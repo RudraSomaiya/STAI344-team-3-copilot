@@ -10,12 +10,47 @@ from backend.schemas.integrations import (
     ProjectTeamsChannel,
     TeamItem,
     TeamsChannelUpdate,
+    TeamsConnectStartResponse,
+    TeamsDisconnectStartResponse,
     TeamsPostRequest,
     TeamsPostResponse,
 )
-from backend.services.teams_gateway import get_teams_client, load_access_token, map_teams_error
+from backend.services.teams_gateway import (
+    disconnect_teams,
+    get_teams_client,
+    issue_oauth_state,
+    load_access_token,
+    map_teams_error,
+    require_teams_config,
+)
 
 router = APIRouter(tags=["teams"])
+
+
+@router.post("/teams/connect", response_model=TeamsConnectStartResponse)
+def teams_connect():
+    """Wispr-style connect: returns authorization_url + CSRF state for the frontend."""
+    client = get_teams_client()
+    require_teams_config(client)
+    state = issue_oauth_state()
+    try:
+        url = client.authorize_url(state=state)
+    except TeamsClientError as exc:
+        raise map_teams_error(exc)
+    return TeamsConnectStartResponse(authorization_url=url, state=state)
+
+
+@router.post("/teams/disconnect", response_model=TeamsDisconnectStartResponse)
+def teams_disconnect():
+    """Wispr-style disconnect: revoke stored Microsoft Teams credentials."""
+    removed = disconnect_teams()
+    message = (
+        "Disconnected Microsoft Teams account."
+        if removed
+        else "Microsoft Teams was already disconnected."
+    )
+    # End state is always disconnected for the frontend.
+    return TeamsDisconnectStartResponse(disconnected=True, message=message)
 
 
 @router.get("/teams/teams", response_model=List[TeamItem])
@@ -23,7 +58,10 @@ def list_teams():
     client = get_teams_client()
     token = load_access_token(client)
     try:
-        return [TeamItem(**t) for t in client.list_teams(token)]
+        return [
+            TeamItem(id=t["id"], display_name=t.get("display_name") or t.get("displayName") or "")
+            for t in client.list_teams(token)
+        ]
     except TeamsClientError as exc:
         raise map_teams_error(exc)
 
@@ -33,7 +71,13 @@ def list_channels(team_id: str):
     client = get_teams_client()
     token = load_access_token(client)
     try:
-        return [ChannelItem(**c) for c in client.list_channels(token, team_id)]
+        return [
+            ChannelItem(
+                id=c["id"],
+                display_name=c.get("display_name") or c.get("displayName") or "",
+            )
+            for c in client.list_channels(token, team_id)
+        ]
     except TeamsClientError as exc:
         raise map_teams_error(exc)
 
@@ -89,6 +133,9 @@ def post_meeting_to_teams(meeting_id: str, body: TeamsPostRequest):
             channel_id=existing.channel_id,
             message_id=existing.message_id,
             web_url=existing.web_url,
+            posted_by=existing.posted_by,
+            posted_at=existing.posted_at,
+            safe_error_code=existing.safe_error_code,
             replayed=True,
         )
 
@@ -121,5 +168,8 @@ def post_meeting_to_teams(meeting_id: str, body: TeamsPostRequest):
         channel_id=record.channel_id,
         message_id=record.message_id,
         web_url=record.web_url,
+        posted_by=record.posted_by,
+        posted_at=record.posted_at,
+        safe_error_code=record.safe_error_code,
         replayed=False,
     )

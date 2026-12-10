@@ -65,12 +65,14 @@ Ids are text: `meet_...` for meetings and `act_...` for actions.
 | `POST /api/v1/actions/{id}/approve` | Approve a pending action |
 | `POST /api/v1/actions/{id}/reject` | Reject a pending or approved action |
 | `POST /api/v1/meetings/{id}/apply` | Write every approved action to Jira (needs `JIRA_MODE=real`). Returns one result per action. A second call returns the stored results and runs nothing again |
-| `GET /api/v1/integrations` | Connection status for `microsoft` (Teams) and `wispr_flow`, plus project default Teams channels |
-| `GET /api/v1/integrations/teams/connect` | Microsoft OAuth authorize URL (`MS_CLIENT_ID` required) |
+| `GET /api/v1/integrations` | Top-level `wispr_flow` + `microsoft_teams` status objects, plus `project_teams_defaults` |
+| `POST /api/v1/teams/connect` | Start Teams OAuth; returns `{authorization_url, state}` (Wispr-style) |
+| `POST /api/v1/teams/disconnect` | Disconnect Teams; returns `{disconnected, message}` |
+| `GET /api/v1/integrations/teams/connect` | Legacy connect route (`authorize_url` only); prefer `POST /teams/connect` |
 | `GET /api/v1/integrations/teams/callback` | OAuth callback; stores encrypted tokens and redirects to the frontend |
-| `DELETE /api/v1/integrations/teams` | Disconnect Teams (revokes stored tokens) |
-| `GET /api/v1/teams/teams` | List joined Teams for the signed-in user |
-| `GET /api/v1/teams/{team_id}/channels` | List channels in a team |
+| `DELETE /api/v1/integrations/teams` | Legacy disconnect; prefer `POST /teams/disconnect` |
+| `GET /api/v1/teams/teams` | List joined Teams (`id`, `display_name`) |
+| `GET /api/v1/teams/{team_id}/channels` | List channels (`id`, `display_name`) |
 | `PUT /api/v1/projects/{key}/teams-channel` | Save the default Teams channel for a project |
 | `POST /api/v1/meetings/{id}/teams-post` | Post meeting minutes to Teams (defaults to unchanged transcript). Replay returns the stored `web_url` and does not double-post |
 

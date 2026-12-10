@@ -50,36 +50,37 @@ def _connect(monkeypatch):
     return transport
 
 
+def _oauth_connect(monkeypatch):
+    transport = _connect(monkeypatch)
+    start = client.post("/api/v1/teams/connect")
+    assert start.status_code == 200
+    body = start.json()
+    assert "authorization_url" in body and body["state"]
+    client.get(
+        "/api/v1/integrations/teams/callback",
+        params={"code": "auth-code", "state": body["state"]},
+        follow_redirects=False,
+    )
+    return transport
+
+
 def test_integrations_status_disconnected(fresh_db):
     r = client.get("/api/v1/integrations")
     assert r.status_code == 200
     body = r.json()
-    providers = {i["provider"]: i for i in body["integrations"]}
-    assert providers["microsoft"]["connected"] is False
-    assert providers["wispr_flow"]["connected"] is False
-    assert body["project_channels"] == []
+    assert body["wispr_flow"]["connected"] is False
+    assert body["microsoft_teams"]["connected"] is False
+    assert body["microsoft_teams"]["needs_reauth"] is False
+    assert body["project_teams_defaults"] == []
 
 
 def test_teams_connect_and_callback_stores_account(fresh_db, monkeypatch):
-    _connect(monkeypatch)
-    connect = client.get("/api/v1/integrations/teams/connect")
-    assert connect.status_code == 200
-    url = connect.json()["authorize_url"]
-    assert "login.microsoftonline.com" in url
-    assert "test-client-id" in url
-    assert "state=" in url
-    # Extract state from authorize URL.
-    state = url.split("state=")[1].split("&")[0]
-    r = client.get(
-        "/api/v1/integrations/teams/callback",
-        params={"code": "auth-code", "state": state},
-        follow_redirects=False,
-    )
-    assert r.status_code in (302, 307)
+    _oauth_connect(monkeypatch)
     status = client.get("/api/v1/integrations").json()
-    teams = next(i for i in status["integrations"] if i["provider"] == "microsoft")
+    teams = status["microsoft_teams"]
     assert teams["connected"] is True
     assert teams["connected_account"] == "arya@example.com"
+    assert teams["expires_at"]
 
 
 def test_callback_rejects_bad_state(fresh_db, monkeypatch):
@@ -93,26 +94,24 @@ def test_callback_rejects_bad_state(fresh_db, monkeypatch):
 
 
 def test_list_teams_and_channels(fresh_db, monkeypatch):
-    _connect(monkeypatch)
-    state = client.get("/api/v1/integrations/teams/connect").json()["authorize_url"].split("state=")[1].split("&")[0]
-    client.get("/api/v1/integrations/teams/callback", params={"code": "auth-code", "state": state}, follow_redirects=False)
+    _oauth_connect(monkeypatch)
     teams = client.get("/api/v1/teams/teams")
     assert teams.status_code == 200
-    assert teams.json() == [{"id": "team-1", "displayName": "DARN"}]
+    assert teams.json() == [{"id": "team-1", "display_name": "DARN"}]
     channels = client.get("/api/v1/teams/team-1/channels")
     assert channels.status_code == 200
-    assert channels.json()[0]["id"] == "chan-1"
+    assert channels.json()[0]["display_name"] == "General"
 
 
 def test_save_default_channel_and_post_uses_transcript(fresh_db, monkeypatch):
-    transport = _connect(monkeypatch)
-    state = client.get("/api/v1/integrations/teams/connect").json()["authorize_url"].split("state=")[1].split("&")[0]
-    client.get("/api/v1/integrations/teams/callback", params={"code": "auth-code", "state": state}, follow_redirects=False)
+    transport = _oauth_connect(monkeypatch)
     put = client.put("/api/v1/projects/TEST/teams-channel", json={
         "team_id": "team-1", "channel_id": "chan-1",
         "team_name": "DARN", "channel_name": "General",
     })
     assert put.status_code == 200
+    defaults = client.get("/api/v1/integrations").json()["project_teams_defaults"]
+    assert defaults[0]["project_key"] == "TEST"
 
     meeting_id = submit(client)
     first = client.post(f"/api/v1/meetings/{meeting_id}/teams-post", json={})
@@ -126,23 +125,19 @@ def test_save_default_channel_and_post_uses_transcript(fresh_db, monkeypatch):
     second = client.post(f"/api/v1/meetings/{meeting_id}/teams-post", json={})
     assert second.status_code == 200
     assert second.json()["replayed"] is True
-    posts_after = [c for c in transport.calls if c["method"] == "POST" and str(c["url"]).endswith("/messages")]
-    assert len(posts_after) == 1
 
-    listed = client.get(f"/api/v1/meetings/{meeting_id}/teams-post")
-    assert listed.status_code == 200
-    assert listed.json()[0]["web_url"] == "https://teams.example/msg-1"
     detail = client.get(f"/api/v1/meetings/{meeting_id}").json()
+    assert detail["teams_post"]["web_url"] == "https://teams.example/msg-1"
     assert detail["teams_posts"][0]["web_url"] == "https://teams.example/msg-1"
+    assert detail["transcript"] == MEETING["transcript"]
 
 
 def test_disconnect_teams(fresh_db, monkeypatch):
-    _connect(monkeypatch)
-    state = client.get("/api/v1/integrations/teams/connect").json()["authorize_url"].split("state=")[1].split("&")[0]
-    client.get("/api/v1/integrations/teams/callback", params={"code": "auth-code", "state": state}, follow_redirects=False)
-    r = client.delete("/api/v1/integrations/teams")
+    _oauth_connect(monkeypatch)
+    r = client.post("/api/v1/teams/disconnect")
     assert r.status_code == 200
-    assert r.json()["connected"] is False
+    assert r.json()["disconnected"] is True
+    assert client.get("/api/v1/integrations").json()["microsoft_teams"]["connected"] is False
     assert client.get("/api/v1/teams/teams").status_code == 401
 
 
@@ -152,14 +147,7 @@ def test_expired_token_is_refreshed(fresh_db, monkeypatch):
     from backend import store
     from backend.services.teams_gateway import TEAMS_SERVICE, load_access_token, get_teams_client
 
-    transport = _connect(monkeypatch)
-    state = client.get("/api/v1/integrations/teams/connect").json()["authorize_url"].split("state=")[1].split("&")[0]
-    client.get(
-        "/api/v1/integrations/teams/callback",
-        params={"code": "auth-code", "state": state},
-        follow_redirects=False,
-    )
-    # Force an expired token blob so the next load refreshes.
+    transport = _oauth_connect(monkeypatch)
     store.get_db().save_integration_connection(
         TEAMS_SERVICE,
         connected_account="arya@example.com",

@@ -258,7 +258,7 @@ class TeamsGraphClient:
         for item in items or []:
             out.append({
                 "id": str(item.get("id")),
-                "displayName": str(item.get("displayName") or ""),
+                "display_name": str(item.get("displayName") or item.get("display_name") or ""),
             })
         return out
 
@@ -269,7 +269,7 @@ class TeamsGraphClient:
         for item in items or []:
             out.append({
                 "id": str(item.get("id")),
-                "displayName": str(item.get("displayName") or ""),
+                "display_name": str(item.get("displayName") or item.get("display_name") or ""),
             })
         return out
 

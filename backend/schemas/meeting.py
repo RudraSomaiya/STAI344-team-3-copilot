@@ -32,9 +32,11 @@ class MeetingHistoryItem(BaseModel):
     id: str
     title: str
     meeting_date: datetime.date
+    project_key: str
     status: MeetingStatus
     meeting_type: MeetingType = "standup"
     source: MeetingSource = "manual"
+    source_note_id: Optional[str] = None
 
 
 class Problem(BaseModel):
@@ -43,7 +45,7 @@ class Problem(BaseModel):
 
 
 class TeamsPostItem(BaseModel):
-    id: str
+    id: Optional[str] = None
     meeting_id: str
     team_id: str
     channel_id: str
@@ -63,6 +65,8 @@ class MeetingDetail(BaseModel):
     meeting_type: MeetingType = "standup"
     source: MeetingSource = "manual"
     source_note_id: Optional[str] = None
+    # Needed for Results -> Post minutes preview (frontend).
+    transcript: Optional[str] = None
     model: Optional[str] = None
     error: Optional[str] = None
     message: Optional[str] = None
@@ -70,3 +74,5 @@ class MeetingDetail(BaseModel):
     problems: List[Problem] = []
     results: List[ActionResultItem] = []
     teams_posts: List[TeamsPostItem] = []
+    teams_post: Optional[TeamsPostItem] = None
+

@@ -37,7 +37,10 @@ def test_meeting_detail_has_actions_and_problems():
     assert len(body["problems"]) == 1
     assert "not an existing open ticket" in body["problems"][0]["reason"]
     assert body["problems"][0]["action"]["issue_key"] == "TEST-99"
-    assert "transcript" not in body  # notes are confidential: never sent back
+    # Results Post-minutes preview needs the transcript on detail (history still omits it).
+    assert body["transcript"]
+    assert body["teams_post"] is None
+    assert body["teams_posts"] == []
     assert body["results"] == []
 
 
@@ -65,6 +68,8 @@ def test_history_lists_meetings_newest_first():
     assert r.status_code == 200
     assert [m["id"] for m in r.json()] == [second, first]
     assert r.json()[0]["status"] == "ready"
+    assert r.json()[0]["project_key"] == "TEST"
+    assert "source_note_id" in r.json()[0]
     assert "transcript" not in r.json()[0]
 
 

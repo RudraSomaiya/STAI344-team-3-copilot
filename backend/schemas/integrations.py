@@ -1,12 +1,15 @@
-from typing import List, Literal, Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
-class IntegrationStatus(BaseModel):
-    # Matches Dakshya's integrations.service values on main (PM-135).
-    provider: Literal["microsoft", "wispr_flow"]
+class ProviderConnectionStatus(BaseModel):
+    """Per-provider status for GET /integrations (frontend top-level keys)."""
+
     connected: bool
     connected_account: Optional[str] = None
+    expires_at: Optional[str] = None
+    needs_reauth: bool = False
+    message: Optional[str] = None
 
 
 class ProjectTeamsChannel(BaseModel):
@@ -18,27 +21,48 @@ class ProjectTeamsChannel(BaseModel):
 
 
 class IntegrationsResponse(BaseModel):
-    integrations: List[IntegrationStatus]
-    project_channels: List[ProjectTeamsChannel] = []
+    """Nishi's expected shape: top-level provider keys + project defaults."""
+
+    wispr_flow: ProviderConnectionStatus
+    microsoft_teams: ProviderConnectionStatus
+    project_teams_defaults: List[ProjectTeamsChannel] = []
 
 
 class TeamsConnectResponse(BaseModel):
+    """Legacy integrations-route response (authorize_url only)."""
+
     authorize_url: str
 
 
+class TeamsConnectStartResponse(BaseModel):
+    """Wispr-style connect payload for POST /teams/connect."""
+
+    authorization_url: str
+    state: str
+
+
 class TeamsDisconnectResponse(BaseModel):
+    """Legacy DELETE /integrations/teams response."""
+
     message: str
     connected: bool = False
 
 
+class TeamsDisconnectStartResponse(BaseModel):
+    """Wispr-style disconnect payload for POST /teams/disconnect."""
+
+    disconnected: bool
+    message: str
+
+
 class TeamItem(BaseModel):
     id: str
-    displayName: str
+    display_name: str
 
 
 class ChannelItem(BaseModel):
     id: str
-    displayName: str
+    display_name: str
 
 
 class TeamsChannelUpdate(BaseModel):
@@ -61,4 +85,7 @@ class TeamsPostResponse(BaseModel):
     channel_id: str
     message_id: Optional[str] = None
     web_url: Optional[str] = None
+    posted_by: Optional[str] = None
+    posted_at: Optional[str] = None
+    safe_error_code: Optional[str] = None
     replayed: bool = False

@@ -110,6 +110,12 @@ def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
         }
         for p in db.list_teams_posts_for_meeting(meeting.id)
     ]
+    # Latest successful post for Results reload (or null).
+    teams_post = None
+    for post in reversed(teams_posts):
+        if not post.get("safe_error_code") and (post.get("web_url") or post.get("message_id")):
+            teams_post = post
+            break
     return {
         "id": meeting.id,
         "title": meeting.title,
@@ -119,6 +125,7 @@ def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
         "meeting_type": getattr(meeting, "meeting_type", None) or "standup",
         "source": getattr(meeting, "source", None) or "manual",
         "source_note_id": getattr(meeting, "source_note_id", None),
+        "transcript": meeting.transcript,
         "model": meeting.model,
         "error": meeting.error,
         "message": (
@@ -132,4 +139,5 @@ def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
             for r in db.list_results_for_meeting(meeting.id)
         ],
         "teams_posts": teams_posts,
+        "teams_post": teams_post,
     }
