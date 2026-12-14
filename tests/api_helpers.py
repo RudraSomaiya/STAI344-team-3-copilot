@@ -1,8 +1,10 @@
 """Shared helpers for the API tests. Every test gets its own empty SQLite file, so the
 real data/darn.db is never touched."""
 import pytest
+from cryptography.fernet import Fernet
 
-from backend import store
+from backend import rules, store
+from backend.jira.config import JiraConfig
 
 MEETING = {
     "title": "Standup",
@@ -17,9 +19,17 @@ MEETING = {
 @pytest.fixture
 def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setenv("DARN_DB_PATH", str(tmp_path / "copilot.db"))
+    # PM-135 crypto requires a real Fernet key.
+    monkeypatch.setenv("DARN_TOKEN_KEY", Fernet.generate_key().decode("ascii"))
     monkeypatch.delenv("AI_MODE", raising=False)
     monkeypatch.delenv("JIRA_MODE", raising=False)
+    # Never read the developer's real .env: roster and allowlist are the built-in defaults.
+    monkeypatch.setattr(rules, "get_config", lambda: JiraConfig())
     store._snapshots.clear()
+    # Reset any Teams client / OAuth state injected by earlier tests.
+    from backend.services import teams_gateway
+    teams_gateway.set_teams_client(None)
+    teams_gateway.clear_oauth_states()
 
 
 def submit(client, **overrides) -> str:

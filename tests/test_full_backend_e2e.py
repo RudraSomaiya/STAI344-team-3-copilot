@@ -201,11 +201,13 @@ def test_full_backend_e2e_lifecycle_all_four_action_types(e2e_env):
     system_prompt = e2e_env.llm_calls[0][2][0]["content"]
     assert "TEST-10" in system_prompt and "TEST-99" not in system_prompt
 
-    # 3. Poll meeting detail -> 4 valid pending actions, 1 rejected problem, no transcript leak
+    # 3. Poll meeting detail -> 4 valid pending actions, 1 rejected problem
+    # Transcript is returned on detail for Results Post-minutes preview (history still omits it).
     meeting_data = detail(client, meeting_id)
     assert meeting_data["status"] == "ready"
     assert meeting_data["model"] == MAIN_MODEL
-    assert "transcript" not in meeting_data
+    assert meeting_data["transcript"] == TRANSCRIPT
+    assert meeting_data.get("teams_post") is None
     assert len(meeting_data["actions"]) == 4
     assert len(meeting_data["problems"]) == 1
     assert "TEST-999" in meeting_data["problems"][0]["reason"]

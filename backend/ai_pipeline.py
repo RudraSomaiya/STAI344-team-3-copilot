@@ -10,7 +10,7 @@ core.llm.chat() talks to ONE model, so the fallback chain of PRD section 8.2 liv
 Settings (environment or .env):
   AI_MODE=real            use the real models; anything else uses the built-in mock
   AI_MODELS=a,b,c         model chain, first one is tried first (default: the PRD chain below)
-  AI_PROMPT_VERSION=v1    prompt version in prompts/transcript_to_actions_<version>.yaml
+  AI_PROMPT_VERSION=v5    prompt version in prompts/transcript_to_actions_<version>.yaml
 """
 import importlib
 import os
@@ -52,14 +52,16 @@ def _why(exc: Exception) -> str:
     return f"HTTP {status}" if status else str(exc)[:120]
 
 
-def _extract_with_fallback(core, llm, transcript, tickets, roster, meeting_date):
+def _extract_with_fallback(core, llm, transcript, tickets, roster, meeting_date, meeting_type):
     attempts = []
     for spec in _chain():
         try:
             out = core.extract_actions_detailed(
                 transcript, tickets, roster, model=spec,
-                prompt_version=os.getenv("AI_PROMPT_VERSION", "v1"),
-                today=meeting_date, structured=STRUCTURED_MODE.get(spec, "schema"))
+                prompt_version=os.getenv("AI_PROMPT_VERSION", "v5"),
+                today=meeting_date, structured=STRUCTURED_MODE.get(spec, "schema"),
+                meeting_type=meeting_type,
+            )
         except llm.LLMError as exc:  # HTTP 429/5xx after retries, no answer in time, no key, no connection
             attempts.append(f"{spec}: {_why(exc)}")
             continue
@@ -70,9 +72,17 @@ def _extract_with_fallback(core, llm, transcript, tickets, roster, meeting_date)
     raise AllModelsFailed(attempts)
 
 
-def _analyze_real(transcript: str, meeting_date: str, tickets: List[dict], roster: List[str]) -> Dict:
+def _analyze_real(
+    transcript: str,
+    meeting_date: str,
+    tickets: List[dict],
+    roster: List[str],
+    meeting_type: str = "standup",
+) -> Dict:
     core, llm = _load_core()
-    spec, plan = _extract_with_fallback(core, llm, transcript, tickets, roster, meeting_date)
+    spec, plan = _extract_with_fallback(
+        core, llm, transcript, tickets, roster, meeting_date, meeting_type
+    )
 
     reasons: Dict[int, List[str]] = {}
     for index, problem in core.validate_plan(plan, transcript, tickets, roster):
@@ -88,8 +98,16 @@ def _analyze_real(transcript: str, meeting_date: str, tickets: List[dict], roste
     return {"model": spec, "actions": actions, "problems": problems}
 
 
-def analyze(transcript: str, meeting_date: str, tickets: List[dict], roster: List[str]) -> Dict:
+def analyze(
+    transcript: str,
+    meeting_date: str,
+    tickets: List[dict],
+    roster: List[str],
+    meeting_type: str = "standup",
+) -> Dict:
     """Returns {"model": str, "actions": [dict], "problems": [{"action": dict, "reason": str}]}."""
     if os.getenv("AI_MODE", "mock").lower() == "real":
-        return _analyze_real(transcript, meeting_date, tickets, roster)
+        return _analyze_real(
+            transcript, meeting_date, tickets, roster, meeting_type=meeting_type
+        )
     return {**generate_mock_plan(transcript, tickets), "problems": []}
