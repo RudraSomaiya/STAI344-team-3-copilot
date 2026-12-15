@@ -316,7 +316,8 @@ class McpRemoteWisprTransport:
             timeout=httpx2.Timeout(self._timeout_seconds, connect=min(10.0, self._timeout_seconds)),
         )
         async with http_client:
-            async with streamable_http_client(self.url, http_client=http_client) as (read_stream, write_stream, _):
+            async with streamable_http_client(self.url, http_client=http_client) as streams:
+                read_stream, write_stream = streams[0], streams[1]
                 async with ClientSession(read_stream, write_stream) as session:
                     await session.initialize()
                     yield session

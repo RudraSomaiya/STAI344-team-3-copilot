@@ -342,3 +342,28 @@ def test_wispr_timeout_outage_and_missing_note_return_prd_errors(override_wispr)
     r_missing = client.get("/api/v1/wispr/notes/unknown-id")
     assert r_missing.status_code == 404
     assert r_missing.json()["error"]["code"] == "WISPR_NOTE_NOT_FOUND"
+
+
+def test_wispr_callback_redirects_browser_without_leaking_tokens(override_wispr):
+    async def ok_complete(code: str, state: str):
+        return WisprMcpClient(db=store.get_db()).save_tokens(
+            {"access_token": "tok-secret-123", "expires_in": 3600}
+        )
+
+    stub_client = WisprMcpClient(db=store.get_db(), transport=override_wispr["transport"])
+    stub_client.complete_oauth_flow = ok_complete
+    app.dependency_overrides[get_wispr_client] = lambda: stub_client
+    try:
+        res = client.get(
+            "/api/v1/wispr/callback",
+            params={"code": "auth-code", "state": "state-1"},
+            headers={"Accept": "text/html,application/xhtml+xml"},
+            follow_redirects=False,
+        )
+        assert res.status_code in (302, 307)
+        location = res.headers["location"]
+        assert location.endswith("/settings?wispr=connected")
+        assert "tok-secret-123" not in location
+        assert "auth-code" not in location
+    finally:
+        app.dependency_overrides.pop(get_wispr_client, None)

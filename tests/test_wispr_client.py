@@ -451,3 +451,33 @@ async def test_timeout_unreachable_and_not_found_map_to_safe_errors(isolated_db:
         with pytest.raises(expected_exc) as exc_info:
             await client.get_note("missing-1")
         assert secret_token not in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_remote_transport_supports_two_tuple_streamable_http_client(monkeypatch: pytest.MonkeyPatch):
+    from contextlib import asynccontextmanager
+    from backend.integrations import wispr_client as wc
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def initialize(self):
+            return None
+
+        async def list_tools(self):
+            return ["search_meetings", "get_meeting"]
+
+    @asynccontextmanager
+    async def fake_streamable(_url: str, **_kwargs):
+        yield object(), object()
+
+    monkeypatch.setattr(wc, "streamable_http_client", fake_streamable)
+    monkeypatch.setattr(wc, "ClientSession", lambda _r, _w: FakeSession())
+
+    transport = wc.McpRemoteWisprTransport("https://api.wisprflow.ai/connect/mcp", access_token="tok")
+    tools = await transport.list_tools()
+    assert tools == ["search_meetings", "get_meeting"]
