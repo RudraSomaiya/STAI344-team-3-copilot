@@ -224,6 +224,42 @@ async def test_scenario_8_retry_with_read_before_retry(jira_service: JiraIssueSe
     assert res.verified_readback is True
     assert res.details.get("timeout_recovered") is True
 
+
+@pytest.mark.asyncio
+async def test_update_readback_accepts_mcp_atlassian_snake_case_assignee(jira_service: JiraIssueService, mock_transport):
+    """Live mcp-atlassian jira_get_issue returns snake_case assignee keys (account_id, display_name)."""
+    mock_transport.issues["TEST-203"] = {
+        "key": "TEST-203",
+        "summary": "Verify snake_case assignee",
+        "description": None,
+        "assignee": None,
+        "status": {"name": "To Do"},
+        "issuetype": {"name": "Task"},
+        "labels": [],
+    }
+    orig_call_tool = mock_transport.call_tool
+
+    async def snake_case_readback(name: str, arguments: Dict[str, Any]):
+        res = await orig_call_tool(name, arguments)
+        if name == "jira_get_issue" and not getattr(res, "is_error", False):
+            payload = json.loads(res.content[0].text)
+            payload["assignee"] = {
+                "account_id": payload.get("assignee"),
+                "display_name": "Arya Yadav",
+                "name": "Arya Yadav",
+                "email": None,
+            }
+            res.content[0].text = json.dumps(payload)
+        return res
+
+    mock_transport.call_tool = snake_case_readback
+    res = await jira_service.apply_action(
+        {"type": "update", "issue_key": "TEST-203", "assignee": "Arya"},
+        timeout_seconds=1.0,
+    )
+    assert res.outcome == "success"
+    assert res.verified_readback is True
+
     # Crucial assertion: exactly 1 create was sent; retry was avoided!
     create_calls = [c for c in mock_transport.call_history if c[0] == "jira_create_issue"]
     assert len(create_calls) == 1
@@ -398,3 +434,39 @@ async def test_update_assignee_only_recovers_after_timeout(jira_service: JiraIss
     assert res.outcome == "success"
     assert res.verified_readback is True
     assert res.details.get("timeout_recovered") is True
+
+
+@pytest.mark.asyncio
+async def test_update_readback_accepts_mcp_atlassian_snake_case_assignee(jira_service: JiraIssueService, mock_transport):
+    """Live mcp-atlassian jira_get_issue returns snake_case assignee keys (account_id, display_name)."""
+    mock_transport.issues["TEST-203"] = {
+        "key": "TEST-203",
+        "summary": "Verify snake_case assignee",
+        "description": None,
+        "assignee": None,
+        "status": {"name": "To Do"},
+        "issuetype": {"name": "Task"},
+        "labels": [],
+    }
+    orig_call_tool = mock_transport.call_tool
+
+    async def snake_case_readback(name: str, arguments: Dict[str, Any]):
+        res = await orig_call_tool(name, arguments)
+        if name == "jira_get_issue" and not getattr(res, "is_error", False):
+            payload = json.loads(res.content[0].text)
+            payload["assignee"] = {
+                "account_id": payload.get("assignee"),
+                "display_name": "Arya Yadav",
+                "name": "Arya Yadav",
+                "email": None,
+            }
+            res.content[0].text = json.dumps(payload)
+        return res
+
+    mock_transport.call_tool = snake_case_readback
+    res = await jira_service.apply_action(
+        {"type": "update", "issue_key": "TEST-203", "assignee": "Arya"},
+        timeout_seconds=1.0,
+    )
+    assert res.outcome == "success"
+    assert res.verified_readback is True

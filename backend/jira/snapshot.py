@@ -43,8 +43,10 @@ def normalize_assignee(
     if isinstance(raw_assignee, dict):
         candidate = (
             raw_assignee.get("displayName")
+            or raw_assignee.get("display_name")
             or raw_assignee.get("name")
             or raw_assignee.get("accountId")
+            or raw_assignee.get("account_id")
         )
     elif isinstance(raw_assignee, str):
         candidate = raw_assignee.strip() or None

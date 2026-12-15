@@ -356,7 +356,7 @@ class JiraIssueService:
             if clean:
                 candidates.add(clean)
         elif isinstance(raw_assignee, dict):
-            for key in ("accountId", "displayName", "name", "key", "emailAddress"):
+            for key in ("accountId", "account_id", "displayName", "display_name", "name", "key", "emailAddress", "email"):
                 val = raw_assignee.get(key)
                 if val is not None and str(val).strip():
                     candidates.add(str(val).strip().lower())
