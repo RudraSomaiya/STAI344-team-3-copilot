@@ -252,7 +252,9 @@ def test_helper_functions_unit():
     assert normalize_assignee(None) is None
     assert normalize_assignee("") is None
     assert normalize_assignee({"displayName": "Dakshya Hegde"}) == "Dakshya Hegde"
+    assert normalize_assignee({"display_name": "Dakshya Hegde"}) == "Dakshya Hegde"
     assert normalize_assignee({"accountId": "712020:dakshya"}, roster_map=roster) == "Dakshya Hegde"
+    assert normalize_assignee({"account_id": "712020:dakshya"}, roster_map=roster) == "Dakshya Hegde"
     assert normalize_assignee("712020:arya", roster_map=roster) == "Arya"
     assert normalize_assignee("Unknown Person", roster_map=roster) == "Unknown Person"
 
