@@ -199,8 +199,7 @@ export const NewAnalysisPage: React.FC = () => {
     setWisprConnecting(true);
     setWisprNotesError(null);
     try {
-      const redirectUri = `${window.location.origin}/settings`;
-      const res = await analysisService.connectWispr(redirectUri);
+      const res = await analysisService.connectWispr();
       if (res.authorizationUrl && res.authorizationUrl.startsWith('http')) {
         window.open(res.authorizationUrl, '_blank', 'noopener,noreferrer');
       }

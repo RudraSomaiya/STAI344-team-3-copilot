@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 
 from backend import store
 from backend.integrations.wispr_client import (
@@ -90,14 +92,20 @@ async def wispr_connect(
 
 @router.get("/callback", response_model=WisprConnectionStatusResponse)
 async def wispr_callback(
+    request: Request,
     code: Optional[str] = Query(default=None),
     state: Optional[str] = Query(default=None),
     error: Optional[str] = Query(default=None),
     error_description: Optional[str] = Query(default=None),
     client: WisprMcpClient = Depends(get_wispr_client),
 ):
-    """Complete OAuth callback, persist encrypted tokens, and return connection status."""
+    """Complete OAuth callback, persist encrypted tokens, and redirect browser or return JSON."""
+    wants_html = "text/html" in (request.headers.get("accept") or "").lower()
+    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip("/")
+
     if error:
+        if wants_html:
+            return RedirectResponse(url=f"{frontend_url}/settings?wispr=error")
         desc = error_description or error
         raise HTTPException(
             status_code=400,
@@ -106,7 +114,12 @@ async def wispr_callback(
     try:
         status = await client.complete_oauth_flow(code=code or "", state=state or "")
     except WisprClientError as exc:
+        if wants_html:
+            return RedirectResponse(url=f"{frontend_url}/settings?wispr=error")
         _raise_http_for_wispr_error(exc)
+
+    if wants_html:
+        return RedirectResponse(url=f"{frontend_url}/settings?wispr=connected")
     return WisprConnectionStatusResponse(**status.to_dict())
 
 
