@@ -134,6 +134,7 @@ export interface ApiApplyResponse {
 }
 
 export interface ApiTeamsPostRecord {
+  id?: string | null;
   meeting_id: string;
   team_id: string;
   channel_id: string;
@@ -143,7 +144,9 @@ export interface ApiTeamsPostRecord {
   web_url?: string | null;
   posted_by?: string | null;
   posted_at?: string | null;
+  status?: 'sending' | 'sent' | 'unconfirmed' | 'failed';
   safe_error_code?: string | null;
+  already_posted?: boolean;
 }
 
 export interface ApiMeetingDetailResponse {
@@ -228,9 +231,34 @@ export interface ApiProjectTeamsDefault {
   channel_name?: string | null;
 }
 
+export interface ApiTeamsChannelCreateRequest {
+  team_name: string;
+  channel_name: string;
+  webhook_url: string;
+}
+
+export interface ApiTeamsChannelItem {
+  channel_id: string;
+  team_id: string;
+  team_name: string;
+  channel_name: string;
+  added_by?: string | null;
+  added_at: string;
+}
+
+export interface TeamsWebhookChannel {
+  channelId: string;
+  teamId: string;
+  teamName: string;
+  channelName: string;
+  addedBy?: string | null;
+  addedAt: string;
+}
+
 export interface ApiTeamsPostRequest {
   team_id: string;
   channel_id: string;
+  confirm_retry?: boolean;
 }
 
 export interface ApiIntegrationsResponse {
@@ -241,12 +269,15 @@ export interface ApiIntegrationsResponse {
     expires_at: string | null;
     needs_reauth: boolean;
     message: string | null;
+    channels_count?: number | null;
   };
   jira?: {
     connected: boolean;
+    connected_account?: string | null;
     message?: string | null;
-  };
+  } | null;
   project_teams_defaults: ApiProjectTeamsDefault[];
+  teams_channels_count?: number;
 }
 
 // ============================================================================
@@ -298,6 +329,7 @@ export interface ProjectRosterMember {
 }
 
 export interface TeamsPostInfo {
+  id?: string;
   meetingId: string;
   teamId: string;
   channelId: string;
@@ -307,7 +339,9 @@ export interface TeamsPostInfo {
   webUrl?: string;
   postedBy?: string;
   postedAt?: string;
+  status?: 'sending' | 'sent' | 'unconfirmed' | 'failed';
   safeErrorCode?: string;
+  alreadyPosted?: boolean;
 }
 
 export interface AnalysisDetail {
@@ -440,6 +474,7 @@ export interface IntegrationConnectionStatus {
   needsReauth: boolean;
   message: string | null;
   available: boolean; // false when backend endpoint is not yet implemented
+  channelsCount?: number;
 }
 
 export interface WisprNoteSummary {
@@ -491,7 +526,9 @@ export interface ProjectTeamsDefault {
 export interface IntegrationsOverview {
   wisprFlow: IntegrationConnectionStatus;
   microsoftTeams: IntegrationConnectionStatus;
+  jira?: IntegrationConnectionStatus;
   projectTeamsDefaults: ProjectTeamsDefault[];
+  teamsChannelsCount?: number;
 }
 
 export type ServiceHealthState = 'connected' | 'disconnected' | 'expired' | 'unknown';

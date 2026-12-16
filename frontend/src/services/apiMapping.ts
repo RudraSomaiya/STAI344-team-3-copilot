@@ -242,7 +242,9 @@ export function mapApiTeamsPost(post: ApiTeamsPostRecord | null | undefined): Te
     webUrl: post.web_url ?? undefined,
     postedBy: post.posted_by ?? undefined,
     postedAt: post.posted_at ?? undefined,
+    status: post.status ?? 'sent',
     safeErrorCode: post.safe_error_code ?? undefined,
+    alreadyPosted: post.already_posted ?? false,
   };
 }
 

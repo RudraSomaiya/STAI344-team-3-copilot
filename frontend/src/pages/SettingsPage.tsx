@@ -10,9 +10,11 @@ import {
   MessageSquare,
   Mic,
   Moon,
+  Plus,
   RefreshCw,
   Save,
   Sun,
+  Trash2,
   Unlink,
 } from 'lucide-react';
 import { TeamsChannelSelector } from '../components/TeamsChannelSelector';
@@ -22,6 +24,7 @@ import type {
   IntegrationsOverview,
   JiraProjectOption,
   ProjectTeamsDefault,
+  TeamsWebhookChannel,
 } from '../types/analysis';
 
 export const SettingsPage: React.FC = () => {
@@ -36,8 +39,16 @@ export const SettingsPage: React.FC = () => {
 
   const [wisprBusy, setWisprBusy] = useState(false);
   const [wisprError, setWisprError] = useState<string | null>(null);
-  const [teamsBusy, setTeamsBusy] = useState(false);
+
+  // Teams Workflows Webhook Channels state
+  const [webhookChannels, setWebhookChannels] = useState<TeamsWebhookChannel[]>([]);
+  const [newTeamName, setNewTeamName] = useState('');
+  const [newChannelName, setNewChannelName] = useState('');
+  const [newWebhookUrl, setNewWebhookUrl] = useState('');
+  const [addingChannel, setAddingChannel] = useState(false);
+  const [deletingChannelId, setDeletingChannelId] = useState<string | null>(null);
   const [teamsError, setTeamsError] = useState<string | null>(null);
+  const [channelReloadKey, setChannelReloadKey] = useState(0);
 
   // Project Default Teams Channel state
   const [projects, setProjects] = useState<JiraProjectOption[]>([]);
@@ -54,12 +65,14 @@ export const SettingsPage: React.FC = () => {
     setIntegrationsLoading(true);
     setIntegrationsError(null);
     try {
-      const [ov, projList] = await Promise.all([
+      const [ov, projList, chans] = await Promise.all([
         analysisService.getIntegrationsOverview(),
         analysisService.getProjects().catch(() => [] as JiraProjectOption[]),
+        analysisService.listTeamsWebhookChannels().catch(() => [] as TeamsWebhookChannel[]),
       ]);
       setOverview(ov);
       setProjects(projList);
+      setWebhookChannels(chans);
       if (projList.length > 0) {
         setSelectedProject((prev) => prev || projList[0].key);
       }
@@ -127,33 +140,40 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleConnectTeams = async () => {
-    setTeamsBusy(true);
+  const handleAddTeamsChannel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTeamName.trim() || !newChannelName.trim() || !newWebhookUrl.trim() || addingChannel) return;
+    setAddingChannel(true);
     setTeamsError(null);
     try {
-      const redirectUri = `${window.location.origin}/settings`;
-      const res = await analysisService.connectTeams(redirectUri);
-      if (res.authorizationUrl && res.authorizationUrl.startsWith('http')) {
-        window.open(res.authorizationUrl, '_blank', 'noopener,noreferrer');
-      }
+      await analysisService.addTeamsWebhookChannel(
+        newTeamName,
+        newChannelName,
+        newWebhookUrl,
+      );
+      setNewTeamName('');
+      setNewChannelName('');
+      setNewWebhookUrl('');
+      setChannelReloadKey((k) => k + 1);
       await loadIntegrations();
     } catch (err) {
-      setTeamsError(err instanceof Error ? err.message : 'Failed to connect Microsoft Teams.');
+      setTeamsError(err instanceof Error ? err.message : 'Failed to save Teams webhook channel.');
     } finally {
-      setTeamsBusy(false);
+      setAddingChannel(false);
     }
   };
 
-  const handleDisconnectTeams = async () => {
-    setTeamsBusy(true);
+  const handleDeleteTeamsChannel = async (channelId: string) => {
+    setDeletingChannelId(channelId);
     setTeamsError(null);
     try {
-      await analysisService.disconnectTeams();
+      await analysisService.deleteTeamsWebhookChannel(channelId);
+      setChannelReloadKey((k) => k + 1);
       await loadIntegrations();
     } catch (err) {
-      setTeamsError(err instanceof Error ? err.message : 'Failed to disconnect Microsoft Teams.');
+      setTeamsError(err instanceof Error ? err.message : 'Failed to remove Teams channel.');
     } finally {
-      setTeamsBusy(false);
+      setDeletingChannelId(null);
     }
   };
 
@@ -318,7 +338,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Microsoft Teams Card */}
+          {/* Teams Channels (Workflows Webhook) Card */}
           <div className="rounded-xl bg-[var(--color-card)] border border-[var(--color-border-default)] p-6 shadow-xs flex flex-col justify-between gap-4">
             <div className="flex flex-col gap-3">
               <div className="flex items-start justify-between gap-2">
@@ -328,10 +348,10 @@ export const SettingsPage: React.FC = () => {
                   </div>
                   <div>
                     <h2 className="font-title-md text-title-md text-[var(--color-text-primary)] font-semibold">
-                      Microsoft Teams
+                      Teams channels
                     </h2>
                     <span className="font-mono-sm text-xs text-[var(--color-text-secondary)]">
-                      Delegated channel posting
+                      Microsoft Teams Workflows webhook
                     </span>
                   </div>
                 </div>
@@ -339,40 +359,50 @@ export const SettingsPage: React.FC = () => {
                 {teams && (
                   <span
                     className={`px-2.5 py-0.5 rounded-full font-mono-sm text-xs border ${
-                      !teams.available
-                        ? 'bg-[var(--color-surface-container)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]'
-                        : teams.needsReauth
-                          ? 'bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-text)] border-[var(--color-status-warning)]/30'
-                          : teams.connected
-                            ? 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success)]/30'
-                            : 'bg-[var(--color-surface-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]'
+                      webhookChannels.length > 0
+                        ? 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success)]/30'
+                        : 'bg-[var(--color-surface-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]'
                     }`}
                   >
-                    {!teams.available
-                      ? 'Backend pending'
-                      : teams.needsReauth
-                        ? 'Expired'
-                        : teams.connected
-                          ? 'Connected'
-                          : 'Disconnected'}
+                    {webhookChannels.length > 0
+                      ? `${webhookChannels.length} saved`
+                      : 'No channels'}
                   </span>
                 )}
               </div>
 
               <p className="font-body-sm text-[var(--color-text-secondary)]">
-                A <strong>work or school Microsoft account</strong> is required (personal accounts
-                do not support Teams channel posts via Microsoft Graph).
+                Add a channel&apos;s Teams Workflows webhook URL (<strong>*.powerplatform.com</strong> or <strong>*.logic.azure.com</strong>). Webhook URLs are encrypted server-side.
               </p>
 
-              {teams?.connected && teams.connectedAccount && (
-                <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-mono-sm text-xs text-[var(--color-text-primary)]">
-                  Signed in as: <strong>{teams.connectedAccount}</strong>
-                </div>
-              )}
-
-              {teams && !teams.available && teams.message && (
-                <div className="p-2.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-body-sm text-xs text-[var(--color-text-secondary)]">
-                  {teams.message}
+              {webhookChannels.length > 0 && (
+                <div className="flex flex-col gap-2 max-h-40 overflow-y-auto">
+                  {webhookChannels.map((ch) => (
+                    <div
+                      key={ch.channelId}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold text-[var(--color-text-primary)]">
+                          {ch.teamName}
+                        </span>
+                        <span className="text-[var(--color-text-secondary)]"> → #{ch.channelName}</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={deletingChannelId === ch.channelId}
+                        onClick={() => void handleDeleteTeamsChannel(ch.channelId)}
+                        aria-label={`Remove ${ch.teamName} #${ch.channelName}`}
+                        className="p-1 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-status-error)] hover:bg-[var(--color-status-error-bg)] cursor-pointer disabled:opacity-50"
+                      >
+                        {deletingChannelId === ch.channelId ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -384,29 +414,50 @@ export const SettingsPage: React.FC = () => {
               )}
             </div>
 
-            <div className="pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-end gap-2">
-              {teams?.connected && !teams.needsReauth ? (
+            <form
+              onSubmit={(e) => void handleAddTeamsChannel(e)}
+              className="pt-3 border-t border-[var(--color-border-subtle)] flex flex-col gap-2.5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  placeholder="Team name (e.g. DARN)"
+                  aria-label="Team name"
+                  required
+                  className="px-3 py-2 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-accent)]"
+                />
+                <input
+                  type="text"
+                  value={newChannelName}
+                  onChange={(e) => setNewChannelName(e.target.value)}
+                  placeholder="Channel (e.g. Minutes of Meetings)"
+                  aria-label="Channel name"
+                  required
+                  className="px-3 py-2 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-accent)]"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  value={newWebhookUrl}
+                  onChange={(e) => setNewWebhookUrl(e.target.value)}
+                  placeholder="https://...powerplatform.com/... or ...logic.azure.com/..."
+                  aria-label="Teams Workflows webhook URL"
+                  required
+                  className="flex-1 px-3 py-2 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-accent)]"
+                />
                 <button
-                  type="button"
-                  disabled={teamsBusy || integrationsLoading}
-                  onClick={() => void handleDisconnectTeams()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-status-error)]/40 text-[var(--color-status-error)] hover:bg-[var(--color-status-error-bg)] font-label-lg cursor-pointer disabled:opacity-50"
+                  type="submit"
+                  disabled={addingChannel}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-sm font-semibold hover:brightness-105 cursor-pointer disabled:opacity-50"
                 >
-                  {teamsBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlink className="w-4 h-4" />}
-                  <span>{teamsBusy ? 'Disconnecting...' : 'Disconnect'}</span>
+                  {addingChannel ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                  <span>{addingChannel ? 'Saving...' : 'Add'}</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={teamsBusy || integrationsLoading || (teams !== undefined && !teams.available)}
-                  onClick={() => void handleConnectTeams()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold hover:brightness-105 cursor-pointer disabled:opacity-50"
-                >
-                  {teamsBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ExternalLink className="w-4 h-4" />}
-                  <span>{teamsBusy ? 'Connecting...' : teams?.needsReauth ? 'Reconnect' : 'Connect'}</span>
-                </button>
-              )}
-            </div>
+              </div>
+            </form>
           </div>
         </div>
       </section>
@@ -471,14 +522,13 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
 
-          {teams && (!teams.available || !teams.connected || teams.needsReauth) ? (
+          {webhookChannels.length === 0 ? (
             <div className="p-3.5 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-body-sm text-[var(--color-text-secondary)]">
-              {!teams.available
-                ? 'Teams channel configuration is unavailable until the Microsoft Teams backend endpoints are implemented.'
-                : 'Connect Microsoft Teams above to browse accessible teams and channels.'}
+              Add at least one Teams Workflows webhook channel above to configure a project default.
             </div>
           ) : (
             <TeamsChannelSelector
+              key={channelReloadKey}
               selectedTeamId={selectedTeamId}
               selectedChannelId={selectedChannelId}
               defaultTeamId={currentSavedDefault?.teamId}

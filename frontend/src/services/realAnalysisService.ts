@@ -23,6 +23,7 @@ import type {
   ApiMeetingHistoryItem,
   ApiProjectTeamsDefault,
   ApiTeamsChannel,
+  ApiTeamsChannelItem,
   ApiTeamsPostRecord,
   ApiTeamsTeam,
   ApiWisprConnectionStatus,
@@ -44,6 +45,7 @@ import type {
   TeamsChannel,
   TeamsPostInfo,
   TeamsTeam,
+  TeamsWebhookChannel,
   WisprNoteDetail,
   WisprNotesListResult,
 } from '../types/analysis';
@@ -107,11 +109,25 @@ class RealAnalysisService {
   }
 
   async retryAnalysis(id: string): Promise<RecentAnalysis> {
-    void id;
-    throw new BackendEndpointUnavailableError(
-      'Retrying a failed analysis',
-      'POST /api/v1/meetings/{id}/retry',
+    const res = await apiRequest<ApiMeetingAcceptedResponse>(
+      `/api/v1/meetings/${encodeURIComponent(id)}/retry`,
+      { method: 'POST' },
     );
+    const detail = await this.getAnalysisById(res.meeting_id).catch(() => null);
+    return {
+      id: res.meeting_id,
+      title: detail?.title ?? `Meeting ${res.meeting_id}`,
+      meetingType: detail?.meetingType ?? 'other',
+      source: detail?.source ?? 'manual',
+      sourceNoteId: detail?.sourceNoteId ?? null,
+      projectKey: detail?.projectKey ?? 'TEST',
+      projectName: detail?.projectName ?? 'TEST',
+      date: detail?.date ?? new Date().toISOString().slice(0, 10),
+      time: '',
+      transcriptLengthDesc: 'Retrying',
+      status: res.status,
+      statusLabel: 'Processing',
+    };
   }
 
   async setActionReviewState(
@@ -214,16 +230,39 @@ class RealAnalysisService {
   }
 
   async getProjectRoster(projectKey?: string): Promise<ProjectRosterMember[]> {
-    void projectKey;
-    // Backend does not yet expose a roster endpoint (GET /api/v1/projects/{key}/roster).
-    // Returning empty array signals the UI that roster dropdown is backend-blocked.
-    return [];
+    const cleanKey = (projectKey || 'TEST').trim().toUpperCase();
+    const names = await apiRequest<string[]>(
+      `/api/v1/projects/${encodeURIComponent(cleanKey)}/roster`,
+    );
+    return names.map((name) => {
+      const parts = name.trim().split(/\s+/);
+      const initials =
+        parts.length >= 2
+          ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+          : name.slice(0, 2).toUpperCase();
+      return {
+        id: name,
+        name,
+        role: 'Team Member',
+        initials,
+      };
+    });
   }
 
-  async getEligibleIssues(projectKey?: string): Promise<JiraIssueOption[]> {
+  async getEligibleIssues(projectKey?: string, meetingId?: string): Promise<JiraIssueOption[]> {
     void projectKey;
-    // Backend does not yet expose an open-tickets endpoint for constrained editing.
-    return [];
+    if (!meetingId) {
+      return [];
+    }
+    const items = await apiRequest<
+      Array<{ key: string; summary: string; status: string; assignee: string | null }>
+    >(`/api/v1/meetings/${encodeURIComponent(meetingId)}/tickets`);
+    return items.map((t) => ({
+      key: t.key,
+      summary: t.summary,
+      currentStatus: (t.status as TargetStatus) || 'To Do',
+      currentAssignee: t.assignee ?? 'Unassigned',
+    }));
   }
 
   getPermittedTransitions(): TargetStatus[] {
@@ -289,7 +328,19 @@ class RealAnalysisService {
           needsReauth: dto.microsoft_teams.needs_reauth,
           message: dto.microsoft_teams.message,
           available: true,
+          channelsCount: dto.microsoft_teams.channels_count ?? dto.teams_channels_count ?? undefined,
         },
+        jira: dto.jira
+          ? {
+              connected: dto.jira.connected,
+              connectedAccount: dto.jira.connected_account ?? null,
+              expiresAt: null,
+              needsReauth: false,
+              message: dto.jira.message ?? null,
+              available: true,
+            }
+          : undefined,
+        teamsChannelsCount: dto.teams_channels_count ?? dto.microsoft_teams.channels_count ?? 0,
         projectTeamsDefaults: (dto.project_teams_defaults ?? []).map((d) => ({
           projectKey: d.project_key,
           teamId: d.team_id,
@@ -337,18 +388,45 @@ class RealAnalysisService {
     return overview.microsoftTeams;
   }
 
-  async connectTeams(redirectUri?: string): Promise<{ authorizationUrl: string; state: string }> {
-    void redirectUri;
-    throw new BackendEndpointUnavailableError(
-      'Microsoft Teams sign-in',
-      'POST /api/v1/teams/connect',
-    );
+  async listTeamsWebhookChannels(signal?: AbortSignal): Promise<TeamsWebhookChannel[]> {
+    const items = await apiRequest<ApiTeamsChannelItem[]>('/api/v1/teams/channels', { signal });
+    return items.map((c) => ({
+      channelId: c.channel_id,
+      teamId: c.team_id,
+      teamName: c.team_name,
+      channelName: c.channel_name,
+      addedBy: c.added_by ?? null,
+      addedAt: c.added_at,
+    }));
   }
 
-  async disconnectTeams(): Promise<{ disconnected: boolean; message: string }> {
-    throw new BackendEndpointUnavailableError(
-      'Microsoft Teams disconnect',
-      'POST /api/v1/teams/disconnect',
+  async addTeamsWebhookChannel(
+    teamName: string,
+    channelName: string,
+    webhookUrl: string,
+  ): Promise<TeamsWebhookChannel> {
+    const c = await apiRequest<ApiTeamsChannelItem>('/api/v1/teams/channels', {
+      method: 'POST',
+      body: {
+        team_name: teamName.trim(),
+        channel_name: channelName.trim(),
+        webhook_url: webhookUrl.trim(),
+      },
+    });
+    return {
+      channelId: c.channel_id,
+      teamId: c.team_id,
+      teamName: c.team_name,
+      channelName: c.channel_name,
+      addedBy: c.added_by ?? null,
+      addedAt: c.added_at,
+    };
+  }
+
+  async deleteTeamsWebhookChannel(channelId: string): Promise<{ deleted: boolean; channel_id: string; message: string }> {
+    return apiRequest<{ deleted: boolean; channel_id: string; message: string }>(
+      `/api/v1/teams/channels/${encodeURIComponent(channelId)}`,
+      { method: 'DELETE' },
     );
   }
 
@@ -429,17 +507,19 @@ class RealAnalysisService {
     meetingId: string,
     teamId: string,
     channelId: string,
+    confirmRetry = false,
   ): Promise<TeamsPostInfo> {
     try {
       const dto = await apiRequest<ApiTeamsPostRecord>(
         `/api/v1/meetings/${encodeURIComponent(meetingId)}/teams-post`,
         {
           method: 'POST',
-          body: { team_id: teamId, channel_id: channelId },
+          body: { team_id: teamId, channel_id: channelId, confirm_retry: confirmRetry },
           timeoutMs: 30000,
         },
       );
       return {
+        id: dto.id ?? undefined,
         meetingId: dto.meeting_id,
         teamId: dto.team_id,
         channelId: dto.channel_id,
@@ -449,7 +529,9 @@ class RealAnalysisService {
         webUrl: dto.web_url ?? undefined,
         postedBy: dto.posted_by ?? undefined,
         postedAt: dto.posted_at ?? undefined,
+        status: dto.status ?? 'sent',
         safeErrorCode: dto.safe_error_code ?? undefined,
+        alreadyPosted: dto.already_posted ?? false,
       };
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 404) {
@@ -470,14 +552,27 @@ class RealAnalysisService {
 
     const wispr = overview?.wisprFlow;
     const teams = overview?.microsoftTeams;
+    const jira = overview?.jira;
 
     return {
       mode: 'real',
       apiHealthy: health.healthy,
-      // PRD Section 11: Distinguish API process health from Jira connectivity.
-      // Backend /health only confirms API process is running; no dedicated Jira connectivity probe exists yet.
-      jiraStatus: 'unknown',
-      jiraLabel: health.healthy ? 'API healthy (Jira unverified)' : 'API unreachable',
+      jiraStatus: !health.healthy
+        ? 'unknown'
+        : jira?.available
+          ? jira.connected
+            ? 'connected'
+            : 'disconnected'
+          : 'unknown',
+      jiraLabel: !health.healthy
+        ? 'API unreachable'
+        : jira?.available
+          ? jira.connected
+            ? jira.connectedAccount === 'mock'
+              ? 'Jira (Mock mode)'
+              : 'Jira configured'
+            : 'Jira unconfigured'
+          : 'API healthy (Jira unverified)',
       wisprStatus: !wispr?.available
         ? 'unknown'
         : wispr.needsReauth
@@ -494,18 +589,14 @@ class RealAnalysisService {
             : 'Not connected',
       teamsStatus: !teams?.available
         ? 'unknown'
-        : teams.needsReauth
-          ? 'expired'
-          : teams.connected
-            ? 'connected'
-            : 'disconnected',
+        : teams.connected
+          ? 'connected'
+          : 'disconnected',
       teamsLabel: !teams?.available
-        ? 'Backend pending'
-        : teams.needsReauth
-          ? 'Sign-in expired'
-          : teams.connected
-            ? teams.connectedAccount || 'Connected'
-            : 'Not connected',
+        ? 'Unavailable'
+        : teams.connected
+          ? teams.connectedAccount || 'Channels saved'
+          : 'No channels saved',
     };
   }
 }

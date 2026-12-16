@@ -138,7 +138,7 @@ export const ReviewPage: React.FC = () => {
     let ignore = false;
     Promise.all([
       analysisService.getProjectRoster(analysis.projectKey),
-      analysisService.getEligibleIssues(analysis.projectKey),
+      analysisService.getEligibleIssues(analysis.projectKey, analysis.id),
     ])
       .then(([r, issues]) => {
         if (ignore) return;
@@ -154,7 +154,7 @@ export const ReviewPage: React.FC = () => {
     return () => {
       ignore = true;
     };
-  }, [analysis?.projectKey]);
+  }, [analysis?.projectKey, analysis?.id]);
 
   const counts = useMemo(() => {
     const actions = analysis?.actions ?? [];
