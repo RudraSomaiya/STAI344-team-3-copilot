@@ -498,7 +498,8 @@ class MockAnalysisService {
     return MOCK_PROJECT_ROSTER;
   }
 
-  async getEligibleIssues(projectKey?: string): Promise<JiraIssueOption[]> {
+  async getEligibleIssues(projectKey?: string, meetingId?: string): Promise<JiraIssueOption[]> {
+    void meetingId;
     if (!projectKey) return MOCK_ELIGIBLE_ISSUES;
     const projectIssues = MOCK_ELIGIBLE_ISSUES.filter((i) => i.key.startsWith(`${projectKey}-`));
     return projectIssues.length > 0 ? projectIssues : MOCK_ELIGIBLE_ISSUES;
@@ -969,11 +970,62 @@ class MockAnalysisService {
     return entry;
   }
 
+  async listTeamsWebhookChannels(): Promise<
+    Array<{
+      channelId: string;
+      teamId: string;
+      teamName: string;
+      channelName: string;
+      addedBy?: string | null;
+      addedAt: string;
+    }>
+  > {
+    const channels: Array<{
+      channelId: string;
+      teamId: string;
+      teamName: string;
+      channelName: string;
+      addedBy?: string | null;
+      addedAt: string;
+    }> = [];
+    for (const team of MOCK_TEAMS_LIST) {
+      for (const ch of MOCK_TEAMS_CHANNELS[team.id] ?? []) {
+        channels.push({
+          channelId: ch.id,
+          teamId: team.id,
+          teamName: team.displayName,
+          channelName: ch.displayName,
+          addedBy: 'mock',
+          addedAt: new Date().toISOString(),
+        });
+      }
+    }
+    return channels;
+  }
+
+  async addTeamsWebhookChannel(teamName: string, channelName: string, webhookUrl: string) {
+    void webhookUrl;
+    return {
+      channelId: `chan-${Date.now()}`,
+      teamId: `team-${teamName.toLowerCase().replace(/\s+/g, '-')}`,
+      teamName,
+      channelName,
+      addedBy: 'mock',
+      addedAt: new Date().toISOString(),
+    };
+  }
+
+  async deleteTeamsWebhookChannel(channelId: string) {
+    return { deleted: true, channel_id: channelId, message: 'Teams channel removed (Mock).' };
+  }
+
   async postMeetingToTeams(
     meetingId: string,
     teamId: string,
     channelId: string,
+    confirmRetry = false,
   ): Promise<TeamsPostInfo> {
+    void confirmRetry;
     await new Promise((resolve) => setTimeout(resolve, 350));
     if (!this.teamsStatus.connected) {
       throw new Error('Microsoft Teams is not connected.');

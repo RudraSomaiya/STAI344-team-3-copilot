@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   Calendar,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   FolderKanban,
   History,
@@ -13,6 +15,7 @@ import {
   MessageSquare,
   Plus,
   Send,
+  Settings,
   ShieldCheck,
   Users,
   XCircle,
@@ -42,13 +45,14 @@ export const ResultsPage: React.FC = () => {
 
   // Teams / Post Minutes state
   const [teamsStatus, setTeamsStatus] = useState<IntegrationConnectionStatus | null>(null);
-  const [teamsConnecting, setTeamsConnecting] = useState(false);
   const [projectDefault, setProjectDefault] = useState<ProjectTeamsDefault | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [selectedChannelId, setSelectedChannelId] = useState('');
   const [postedInfo, setPostedInfo] = useState<TeamsPostInfo | null>(null);
   const [isPosting, setIsPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
+  const [unconfirmedWarning, setUnconfirmedWarning] = useState(false);
+  const [copiedMinutes, setCopiedMinutes] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -117,27 +121,18 @@ export const ResultsPage: React.FC = () => {
     });
   }, [result]);
 
-  const handleConnectTeams = async () => {
-    setTeamsConnecting(true);
-    setPostError(null);
+  const handleCopyMinutes = async () => {
+    if (!previewMessage) return;
     try {
-      const redirectUri = `${window.location.origin}/settings`;
-      const res = await analysisService.connectTeams(redirectUri);
-      if (res.authorizationUrl && res.authorizationUrl.startsWith('http')) {
-        window.open(res.authorizationUrl, '_blank', 'noopener,noreferrer');
-      }
-      const nextStatus = await analysisService.getTeamsStatus();
-      setTeamsStatus(nextStatus);
-    } catch (err) {
-      setPostError(
-        err instanceof Error ? err.message : 'Unable to connect Microsoft Teams.',
-      );
-    } finally {
-      setTeamsConnecting(false);
+      await navigator.clipboard.writeText(previewMessage);
+      setCopiedMinutes(true);
+      window.setTimeout(() => setCopiedMinutes(false), 2000);
+    } catch {
+      // Clipboard API unavailable
     }
   };
 
-  const handlePostToTeams = async () => {
+  const handlePostToTeams = async (confirmRetry = false) => {
     if (!result || !selectedTeamId || !selectedChannelId || isPosting) return;
     setIsPosting(true);
     setPostError(null);
@@ -146,14 +141,22 @@ export const ResultsPage: React.FC = () => {
         result.analysisId,
         selectedTeamId,
         selectedChannelId,
+        confirmRetry,
       );
       setPostedInfo(info);
+      setUnconfirmedWarning(info.status === 'unconfirmed');
     } catch (err) {
-      setPostError(
+      const msg =
         err instanceof Error
           ? err.message
-          : 'Failed to post minutes to Microsoft Teams. Your Jira results remain intact.',
-      );
+          : 'Failed to post minutes to Microsoft Teams. Your Jira results remain intact.';
+      setPostError(msg);
+      if (
+        msg.toLowerCase().includes('timed out') ||
+        msg.toLowerCase().includes('unconfirmed')
+      ) {
+        setUnconfirmedWarning(true);
+      }
     } finally {
       setIsPosting(false);
     }
@@ -507,11 +510,9 @@ export const ResultsPage: React.FC = () => {
             >
               {!teamsStatus.available
                 ? 'Backend pending'
-                : teamsStatus.needsReauth
-                  ? 'Sign-in expired'
-                  : teamsStatus.connected
-                    ? `Connected: ${teamsStatus.connectedAccount ?? 'Microsoft Teams'}`
-                    : 'Not connected'}
+                : teamsStatus.connected
+                  ? teamsStatus.connectedAccount ?? 'Webhook channels saved'
+                  : 'No channels saved'}
             </span>
           )}
         </div>
@@ -522,35 +523,37 @@ export const ResultsPage: React.FC = () => {
             <Info className="w-4 h-4 text-[var(--color-brand-plum)] shrink-0 mt-0.5" />
             <div>
               <strong className="text-[var(--color-text-primary)]">
-                Microsoft Teams integration is backend-blocked:
+                Microsoft Teams webhook service is unavailable:
               </strong>{' '}
               {teamsStatus.message ||
-                'Backend routes for Teams (/api/v1/integrations, /api/v1/teams/*, /api/v1/meetings/{id}/teams-post) are not implemented yet.'}
+                'Unable to reach Teams webhook configuration endpoints.'}
             </div>
           </div>
-        ) : teamsStatus && (!teamsStatus.connected || teamsStatus.needsReauth) ? (
+        ) : teamsStatus && !teamsStatus.connected ? (
           <div className="p-4 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Link2 className="w-4 h-4 text-[var(--color-brand-plum)] shrink-0 mt-0.5" />
               <div className="font-body-sm text-[var(--color-text-secondary)]">
-                {teamsStatus.needsReauth
-                  ? 'Your Microsoft Teams sign-in expired. Reconnect with a work or school Microsoft account.'
-                  : 'Connect Microsoft Teams (work or school account) to select a team and channel.'}
+                No Microsoft Teams Workflows webhook channels are saved yet. Add a channel in Settings or copy the formatted minutes below.
               </div>
             </div>
-            <button
-              type="button"
-              disabled={teamsConnecting}
-              onClick={() => void handleConnectTeams()}
-              className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold cursor-pointer disabled:opacity-60"
-            >
-              {teamsConnecting ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <ExternalLink className="w-4 h-4" />
-              )}
-              <span>{teamsConnecting ? 'Connecting...' : 'Connect Microsoft Teams'}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleCopyMinutes()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-sm font-semibold hover:bg-[var(--color-hover)] cursor-pointer"
+              >
+                {copiedMinutes ? <Check className="w-4 h-4 text-[var(--color-status-success)]" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedMinutes ? 'Copied' : 'Copy minutes'}</span>
+              </button>
+              <Link
+                to="/settings"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold"
+              >
+                <Settings className="w-4 h-4" />
+                <span>Add channel</span>
+              </Link>
+            </div>
           </div>
         ) : (
           <>
@@ -564,18 +567,29 @@ export const ResultsPage: React.FC = () => {
                 setSelectedTeamId(sel.teamId);
                 setSelectedChannelId(sel.channelId);
                 setPostError(null);
+                setUnconfirmedWarning(false);
               }}
             />
 
             {/* Exact Message Preview */}
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)] font-semibold">
                   Exact Message Preview
                 </span>
-                <span className="font-mono-sm text-[11px] text-[var(--color-text-secondary)]">
-                  Unchanged summary • No Jira links appended
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono-sm text-[11px] text-[var(--color-text-secondary)]">
+                    Unchanged summary • No Jira links appended
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyMinutes()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-sm text-xs hover:bg-[var(--color-hover)] cursor-pointer"
+                  >
+                    {copiedMinutes ? <Check className="w-3.5 h-3.5 text-[var(--color-status-success)]" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedMinutes ? 'Copied' : 'Copy minutes'}</span>
+                  </button>
+                </div>
               </div>
               <pre className="p-4 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-sans text-sm text-[var(--color-text-primary)] whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
                 {previewMessage}
@@ -592,13 +606,31 @@ export const ResultsPage: React.FC = () => {
               </div>
             )}
 
-            {postedInfo && (
+            {unconfirmedWarning && (
+              <div className="p-4 rounded-xl bg-[var(--color-status-warning-bg)] border border-[var(--color-status-warning)]/30 text-[var(--color-status-warning-text)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="font-body-sm">
+                  <strong>Post unconfirmed:</strong> The webhook request timed out and may have been delivered. Check the Teams channel before retrying.
+                </div>
+                <button
+                  type="button"
+                  disabled={isPosting}
+                  onClick={() => void handlePostToTeams(true)}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-sm font-semibold hover:bg-[var(--color-hover)] cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Confirm &amp; Retry</span>
+                </button>
+              </div>
+            )}
+
+            {postedInfo && postedInfo.status !== 'unconfirmed' && (
               <div className="p-4 rounded-xl bg-[var(--color-status-success-bg)] border border-[var(--color-status-success)]/30 text-[var(--color-status-success-text)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
                   <div className="font-body-sm">
-                    <strong>Minutes posted to Teams</strong>
+                    <strong>Sent to Teams</strong>
                     {postedInfo.channelName ? ` (#${postedInfo.channelName})` : ''}.
+                    {postedInfo.messageId ? ` Run ID: ${postedInfo.messageId}.` : ''}
                     {postedInfo.postedAt ? ` Posted at ${postedInfo.postedAt}.` : ''}
                   </div>
                 </div>
@@ -625,7 +657,7 @@ export const ResultsPage: React.FC = () => {
                   !selectedChannelId ||
                   alreadyPostedToSelectedChannel
                 }
-                onClick={() => void handlePostToTeams()}
+                onClick={() => void handlePostToTeams(false)}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold shadow-sm hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isPosting ? (
