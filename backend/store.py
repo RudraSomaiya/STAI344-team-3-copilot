@@ -106,6 +106,7 @@ def meeting_detail(db: DarnDatabase, meeting: MeetingRecord) -> dict:
             "web_url": p.web_url,
             "posted_by": p.posted_by,
             "posted_at": p.posted_at,
+            "status": p.status,
             "safe_error_code": p.safe_error_code,
         }
         for p in db.list_teams_posts_for_meeting(meeting.id)

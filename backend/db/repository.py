@@ -447,6 +447,7 @@ class DarnDatabase:
         details: Optional[Union[str, Dict[str, Any]]] = None,
         posted_at: Optional[str] = None,
         post_id: Optional[str] = None,
+        status: str = "sent",
     ) -> TeamsPostRecord:
         """Persist or update a Microsoft Teams post record (unique per meeting + channel)."""
         pid = (post_id or f"tpost_{uuid.uuid4().hex[:12]}").strip()
@@ -458,21 +459,22 @@ class DarnDatabase:
                 """
                 INSERT INTO teams_posts (
                     id, meeting_id, team_id, channel_id, message_id,
-                    web_url, posted_by, posted_at, safe_error_code, details
+                    web_url, posted_by, posted_at, status, safe_error_code, details
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(meeting_id, channel_id) DO UPDATE SET
                     team_id = excluded.team_id,
                     message_id = excluded.message_id,
                     web_url = excluded.web_url,
                     posted_by = excluded.posted_by,
                     posted_at = excluded.posted_at,
+                    status = excluded.status,
                     safe_error_code = excluded.safe_error_code,
                     details = excluded.details
                 """,
                 (
                     pid, meeting_id.strip(), team_id.strip(), channel_id.strip(),
-                    message_id, web_url, posted_by, ts, safe_error_code, details_str,
+                    message_id, web_url, posted_by, ts, status, safe_error_code, details_str,
                 ),
             )
 
@@ -617,3 +619,103 @@ class DarnDatabase:
         with get_db_connection(self.db_path) as conn:
             cursor = conn.execute("SELECT * FROM project_teams_channels ORDER BY project_key ASC")
             return [ProjectTeamsChannelRecord.from_row(r) for r in cursor.fetchall()]
+
+    # -------------------------------------------------------------------------
+    # Saved Teams Workflows Webhook Channels (PRD v1.2 §9.3 & §9.5)
+    # -------------------------------------------------------------------------
+
+    def add_teams_channel(
+        self,
+        team_name: str,
+        channel_name: str,
+        webhook_url: str,
+        added_by: Optional[str] = None,
+        channel_id: Optional[str] = None,
+        team_id: Optional[str] = None,
+    ) -> "TeamsChannelRecord":
+        """Save a Teams Workflows webhook channel with encrypted URL."""
+        from backend.db.models import TeamsChannelRecord
+
+        clean_team = team_name.strip()
+        clean_channel = channel_name.strip()
+        tid = (team_id or f"team_{clean_team.lower().replace(' ', '_')[:24]}").strip()
+        cid = (channel_id or f"chan_{uuid.uuid4().hex[:12]}").strip()
+        ts = _utcnow_iso()
+        ciphertext = encrypt_tokens({"webhook_url": webhook_url.strip()}, db_path=self.db_path)
+
+        with get_db_connection(self.db_path) as conn:
+            # Reuse existing team_id if a channel with the same team_name already exists
+            if team_id is None:
+                row = conn.execute(
+                    "SELECT team_id FROM teams_channels WHERE LOWER(team_name) = LOWER(?) LIMIT 1",
+                    (clean_team,),
+                ).fetchone()
+                if row is not None:
+                    tid = row["team_id"]
+
+            conn.execute(
+                """
+                INSERT INTO teams_channels (
+                    channel_id, team_id, team_name, channel_name,
+                    encrypted_webhook_url, added_by, added_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(channel_id) DO UPDATE SET
+                    team_id = excluded.team_id,
+                    team_name = excluded.team_name,
+                    channel_name = excluded.channel_name,
+                    encrypted_webhook_url = excluded.encrypted_webhook_url,
+                    added_by = excluded.added_by,
+                    added_at = excluded.added_at
+                """,
+                (cid, tid, clean_team, clean_channel, ciphertext, added_by, ts),
+            )
+
+        rec = self.get_teams_channel(cid)
+        if rec is None:
+            raise RuntimeError(f"Failed to retrieve saved Teams channel {cid}")
+        return rec
+
+    def list_teams_channels(self, team_id: Optional[str] = None) -> List["TeamsChannelRecord"]:
+        """List saved Teams webhook channels, optionally filtered by team_id."""
+        from backend.db.models import TeamsChannelRecord
+
+        with get_db_connection(self.db_path) as conn:
+            if team_id:
+                cursor = conn.execute(
+                    "SELECT * FROM teams_channels WHERE team_id = ? ORDER BY channel_name ASC",
+                    (team_id.strip(),),
+                )
+            else:
+                cursor = conn.execute("SELECT * FROM teams_channels ORDER BY team_name ASC, channel_name ASC")
+            return [TeamsChannelRecord.from_row(r) for r in cursor.fetchall()]
+
+    def get_teams_channel(self, channel_id: str) -> Optional["TeamsChannelRecord"]:
+        """Fetch a saved Teams channel record by channel_id."""
+        from backend.db.models import TeamsChannelRecord
+
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute(
+                "SELECT * FROM teams_channels WHERE channel_id = ?",
+                (channel_id.strip(),),
+            )
+            row = cursor.fetchone()
+            return TeamsChannelRecord.from_row(row) if row is not None else None
+
+    def get_teams_channel_webhook_url(self, channel_id: str) -> Optional[str]:
+        """Decrypt and return the webhook URL for a saved Teams channel."""
+        rec = self.get_teams_channel(channel_id)
+        if rec is None or not rec.encrypted_webhook_url:
+            return None
+        data = decrypt_tokens(rec.encrypted_webhook_url, db_path=self.db_path)
+        url = data.get("webhook_url")
+        return str(url).strip() if url else None
+
+    def delete_teams_channel(self, channel_id: str) -> bool:
+        """Delete a saved Teams channel; past teams_posts records remain untouched."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.execute(
+                "DELETE FROM teams_channels WHERE channel_id = ?",
+                (channel_id.strip(),),
+            )
+            return cursor.rowcount > 0

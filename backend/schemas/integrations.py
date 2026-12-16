@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -10,6 +10,7 @@ class ProviderConnectionStatus(BaseModel):
     expires_at: Optional[str] = None
     needs_reauth: bool = False
     message: Optional[str] = None
+    channels_count: Optional[int] = None
 
 
 class ProjectTeamsChannel(BaseModel):
@@ -21,71 +22,71 @@ class ProjectTeamsChannel(BaseModel):
 
 
 class IntegrationsResponse(BaseModel):
-    """Nishi's expected shape: top-level provider keys + project defaults."""
+    """Top-level provider keys + project defaults + Jira status."""
 
     wispr_flow: ProviderConnectionStatus
     microsoft_teams: ProviderConnectionStatus
+    jira: Optional[ProviderConnectionStatus] = None
     project_teams_defaults: List[ProjectTeamsChannel] = []
+    teams_channels_count: int = 0
 
 
-class TeamsConnectResponse(BaseModel):
-    """Legacy integrations-route response (authorize_url only)."""
-
-    authorize_url: str
-
-
-class TeamsConnectStartResponse(BaseModel):
-    """Wispr-style connect payload for POST /teams/connect."""
-
-    authorization_url: str
-    state: str
+class TeamsChannelCreateRequest(BaseModel):
+    team_name: str = Field(..., min_length=1, max_length=120)
+    channel_name: str = Field(..., min_length=1, max_length=120)
+    webhook_url: str = Field(..., min_length=1)
 
 
-class TeamsDisconnectResponse(BaseModel):
-    """Legacy DELETE /integrations/teams response."""
+class TeamsChannelItem(BaseModel):
+    channel_id: str
+    team_id: str
+    team_name: str
+    channel_name: str
+    added_by: Optional[str] = None
+    added_at: str = ""
 
-    message: str
-    connected: bool = False
 
-
-class TeamsDisconnectStartResponse(BaseModel):
-    """Wispr-style disconnect payload for POST /teams/disconnect."""
-
-    disconnected: bool
+class TeamsChannelDeleteResponse(BaseModel):
+    deleted: bool
+    channel_id: str
     message: str
 
 
-class TeamItem(BaseModel):
+class TeamSummary(BaseModel):
     id: str
     display_name: str
 
 
-class ChannelItem(BaseModel):
+class ChannelSummary(BaseModel):
     id: str
     display_name: str
+    team_id: Optional[str] = None
+    team_name: Optional[str] = None
+    added_at: Optional[str] = None
 
 
-class TeamsChannelUpdate(BaseModel):
-    team_id: str = Field(min_length=1)
-    channel_id: str = Field(min_length=1)
+class ProjectTeamsChannelRequest(BaseModel):
+    team_id: str = Field(..., min_length=1)
+    channel_id: str = Field(..., min_length=1)
     team_name: Optional[str] = None
     channel_name: Optional[str] = None
 
 
 class TeamsPostRequest(BaseModel):
     team_id: Optional[str] = None
-    channel_id: Optional[str] = None
-    # When omitted, POST uses the meeting transcript unchanged (PRD §7.4 / §11.2).
-    summary: Optional[str] = None
+    channel_id: str = Field(..., min_length=1)
+    confirm_retry: bool = False
 
 
 class TeamsPostResponse(BaseModel):
+    id: Optional[str] = None
     meeting_id: str
     team_id: str
     channel_id: str
     message_id: Optional[str] = None
     web_url: Optional[str] = None
     posted_by: Optional[str] = None
-    posted_at: Optional[str] = None
+    posted_at: str = ""
+    status: Literal["sending", "sent", "unconfirmed", "failed"] = "sent"
     safe_error_code: Optional[str] = None
-    replayed: bool = False
+    already_posted: bool = False

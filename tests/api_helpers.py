@@ -26,10 +26,6 @@ def fresh_db(tmp_path, monkeypatch):
     # Never read the developer's real .env: roster and allowlist are the built-in defaults.
     monkeypatch.setattr(rules, "get_config", lambda: JiraConfig())
     store._snapshots.clear()
-    # Reset any Teams client / OAuth state injected by earlier tests.
-    from backend.services import teams_gateway
-    teams_gateway.set_teams_client(None)
-    teams_gateway.clear_oauth_states()
 
 
 def submit(client, **overrides) -> str:

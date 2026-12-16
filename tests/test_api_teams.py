@@ -1,181 +1,244 @@
-"""Arya A3/A4: Teams Graph client + integrations routes (mocked HTTP only)."""
+"""PRD v1.2 Teams Workflows Webhook, Roster, and Eligible Tickets API tests."""
+
+from unittest.mock import patch
+
+import httpx
 from fastapi.testclient import TestClient
 
-from backend.integrations.teams_client import HttpResponse, TeamsConfig, TeamsGraphClient
+from backend import store
 from backend.main import app
-from backend.services.teams_gateway import set_teams_client
+from backend.services.teams_gateway import seed_teams_webhook_from_env
 from tests.api_helpers import MEETING, fresh_db, submit  # noqa: F401
 
 client = TestClient(app)
 
-
-class FakeTransport:
-    def __init__(self):
-        self.calls = []
-
-    def request(self, method, url, *, headers=None, json=None, data=None, params=None, timeout=30.0) -> HttpResponse:
-        self.calls.append({"method": method, "url": url, "json": json, "data": data})
-        if url.endswith("/oauth2/v2.0/token"):
-            return HttpResponse(200, {
-                "access_token": "access-abc",
-                "refresh_token": "refresh-abc",
-                "expires_in": 3600,
-            })
-        if url.endswith("/me"):
-            return HttpResponse(200, {
-                "displayName": "Arya Yadav",
-                "userPrincipalName": "arya@example.com",
-            })
-        if url.endswith("/me/joinedTeams"):
-            return HttpResponse(200, {"value": [{"id": "team-1", "displayName": "DARN"}]})
-        if "/channels/" in url and method == "POST" and url.endswith("/messages"):
-            return HttpResponse(201, {"id": "msg-1", "webUrl": "https://teams.example/msg-1"})
-        if url.endswith("/channels"):
-            return HttpResponse(200, {"value": [{"id": "chan-1", "displayName": "General"}]})
-        return HttpResponse(404, {"error": "not found"}, text="not found")
+VALID_WEBHOOK = "https://prod-12.westus.logic.azure.com:443/workflows/abc/triggers/manual/paths/invoke"
+VALID_POWERPLATFORM_WEBHOOK = "https://default123.environment.api.powerplatform.com/powerautomate/automations/direct/workflows/xyz/triggers/manual/paths/invoke"
 
 
-def _connect(monkeypatch):
-    monkeypatch.setenv("MS_CLIENT_ID", "test-client-id")
-    monkeypatch.setenv("MS_TENANT_ID", "common")
-    transport = FakeTransport()
-    set_teams_client(TeamsGraphClient(
-        TeamsConfig(
-            client_id="test-client-id",
-            tenant_id="common",
-            redirect_uri="http://localhost/cb",
-        ),
-        http=transport,
-    ))
-    return transport
+class _FakeHttpxResponse:
+    def __init__(self, status_code: int, headers: dict | None = None):
+        self.status_code = status_code
+        self.headers = headers or {}
 
 
-def _oauth_connect(monkeypatch):
-    transport = _connect(monkeypatch)
-    start = client.post("/api/v1/teams/connect")
-    assert start.status_code == 200
-    body = start.json()
-    assert "authorization_url" in body and body["state"]
-    client.get(
-        "/api/v1/integrations/teams/callback",
-        params={"code": "auth-code", "state": body["state"]},
-        follow_redirects=False,
-    )
-    return transport
-
-
-def test_integrations_status_disconnected(fresh_db):
+def test_integrations_status_no_channels(fresh_db):
     r = client.get("/api/v1/integrations")
     assert r.status_code == 200
     body = r.json()
     assert body["wispr_flow"]["connected"] is False
     assert body["microsoft_teams"]["connected"] is False
-    assert body["microsoft_teams"]["needs_reauth"] is False
+    assert body["microsoft_teams"]["channels_count"] == 0
+    assert body["teams_channels_count"] == 0
     assert body["project_teams_defaults"] == []
 
 
-def test_teams_connect_and_callback_stores_account(fresh_db, monkeypatch):
-    _oauth_connect(monkeypatch)
-    status = client.get("/api/v1/integrations").json()
-    teams = status["microsoft_teams"]
-    assert teams["connected"] is True
-    assert teams["connected_account"] == "arya@example.com"
-    assert teams["expires_at"]
-
-
-def test_callback_rejects_bad_state(fresh_db, monkeypatch):
-    _connect(monkeypatch)
-    r = client.get(
-        "/api/v1/integrations/teams/callback",
-        params={"code": "auth-code", "state": "not-issued"},
-        follow_redirects=False,
+def test_add_teams_channel_validates_webhook_url(fresh_db):
+    bad_http = client.post(
+        "/api/v1/teams/channels",
+        json={
+            "team_name": "DARN",
+            "channel_name": "Minutes",
+            "webhook_url": "http://prod-12.westus.logic.azure.com/workflows/abc",
+        },
     )
-    assert r.status_code == 400
+    assert bad_http.status_code == 400
+    assert bad_http.json()["error"]["code"] == "INVALID_WEBHOOK_URL"
+
+    bad_host = client.post(
+        "/api/v1/teams/channels",
+        json={
+            "team_name": "DARN",
+            "channel_name": "Minutes",
+            "webhook_url": "https://evil.example.com/webhook",
+        },
+    )
+    assert bad_host.status_code == 400
+    assert bad_host.json()["error"]["code"] == "INVALID_WEBHOOK_URL"
 
 
-def test_list_teams_and_channels(fresh_db, monkeypatch):
-    _oauth_connect(monkeypatch)
+def test_add_list_delete_teams_channels_encrypted(fresh_db):
+    r1 = client.post(
+        "/api/v1/teams/channels",
+        json={
+            "team_name": "DARN",
+            "channel_name": "Minutes of Meetings",
+            "webhook_url": VALID_WEBHOOK,
+        },
+    )
+    assert r1.status_code == 201
+    ch1 = r1.json()
+    assert "webhook_url" not in ch1
+    assert "encrypted_webhook_url" not in ch1
+    assert ch1["team_name"] == "DARN"
+    assert ch1["channel_name"] == "Minutes of Meetings"
+
+    r2 = client.post(
+        "/api/v1/teams/channels",
+        json={
+            "team_name": "DARN",
+            "channel_name": "Sprint Reviews",
+            "webhook_url": VALID_POWERPLATFORM_WEBHOOK,
+        },
+    )
+    assert r2.status_code == 201
+    ch2 = r2.json()
+    # Same team_name reuses team_id
+    assert ch2["team_id"] == ch1["team_id"]
+
+    # Check encrypted at rest in SQLite
+    db = store.get_db()
+    db_rec = db.get_teams_channel(ch1["channel_id"])
+    assert db_rec is not None
+    assert VALID_WEBHOOK not in db_rec.encrypted_webhook_url
+    assert db.get_teams_channel_webhook_url(ch1["channel_id"]) == VALID_WEBHOOK
+
+    # List teams & channels
     teams = client.get("/api/v1/teams/teams")
     assert teams.status_code == 200
-    assert teams.json() == [{"id": "team-1", "display_name": "DARN"}]
-    channels = client.get("/api/v1/teams/team-1/channels")
-    assert channels.status_code == 200
-    assert channels.json()[0]["display_name"] == "General"
+    assert teams.json() == [{"id": ch1["team_id"], "display_name": "DARN"}]
 
+    chans = client.get(f"/api/v1/teams/{ch1['team_id']}/channels")
+    assert chans.status_code == 200
+    assert len(chans.json()) == 2
 
-def test_save_default_channel_and_post_uses_transcript(fresh_db, monkeypatch):
-    transport = _oauth_connect(monkeypatch)
-    put = client.put("/api/v1/projects/TEST/teams-channel", json={
-        "team_id": "team-1", "channel_id": "chan-1",
-        "team_name": "DARN", "channel_name": "General",
-    })
-    assert put.status_code == 200
-    defaults = client.get("/api/v1/integrations").json()["project_teams_defaults"]
-    assert defaults[0]["project_key"] == "TEST"
+    # Integrations overview reflects saved channels
+    overview = client.get("/api/v1/integrations").json()
+    assert overview["microsoft_teams"]["connected"] is True
+    assert overview["teams_channels_count"] == 2
 
-    meeting_id = submit(client)
-    first = client.post(f"/api/v1/meetings/{meeting_id}/teams-post", json={})
-    assert first.status_code == 200
-    assert first.json()["web_url"] == "https://teams.example/msg-1"
-    assert first.json()["replayed"] is False
-    posts = [c for c in transport.calls if c["method"] == "POST" and str(c["url"]).endswith("/messages")]
-    assert len(posts) == 1
-    assert MEETING["transcript"] in posts[0]["json"]["body"]["content"]
-
-    second = client.post(f"/api/v1/meetings/{meeting_id}/teams-post", json={})
-    assert second.status_code == 200
-    assert second.json()["replayed"] is True
-
-    detail = client.get(f"/api/v1/meetings/{meeting_id}").json()
-    assert detail["teams_post"]["web_url"] == "https://teams.example/msg-1"
-    assert detail["teams_posts"][0]["web_url"] == "https://teams.example/msg-1"
-    assert detail["transcript"] == MEETING["transcript"]
-
-
-def test_disconnect_teams(fresh_db, monkeypatch):
-    _oauth_connect(monkeypatch)
-    r = client.post("/api/v1/teams/disconnect")
-    assert r.status_code == 200
-    assert r.json()["disconnected"] is True
-    assert client.get("/api/v1/integrations").json()["microsoft_teams"]["connected"] is False
-    assert client.get("/api/v1/teams/teams").status_code == 401
-
-
-def test_expired_token_is_refreshed(fresh_db, monkeypatch):
-    from datetime import datetime, timedelta, timezone
-
-    from backend import store
-    from backend.services.teams_gateway import TEAMS_SERVICE, load_access_token, get_teams_client
-
-    transport = _oauth_connect(monkeypatch)
-    store.get_db().save_integration_connection(
-        TEAMS_SERVICE,
-        connected_account="arya@example.com",
-        tokens={
-            "access_token": "old-access",
-            "refresh_token": "refresh-abc",
-            "expires_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+    # Set project default
+    put_def = client.put(
+        "/api/v1/projects/TEST/teams-channel",
+        json={
+            "team_id": ch1["team_id"],
+            "channel_id": ch1["channel_id"],
+            "team_name": "DARN",
+            "channel_name": "Minutes of Meetings",
         },
-        expires_at=(datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
     )
-    token = load_access_token(get_teams_client())
-    assert token == "access-abc"
-    assert any(str(c["url"]).endswith("/token") for c in transport.calls)
+    assert put_def.status_code == 200
+    assert put_def.json()["project_key"] == "TEST"
 
 
-def test_timeout_maps_to_504():
-    from backend.integrations.teams_client import TeamsClientError
-    from backend.services.teams_gateway import map_teams_error
+def test_teams_post_adaptive_card_idempotency_and_channel_delete(fresh_db):
+    ch = client.post(
+        "/api/v1/teams/channels",
+        json={
+            "team_name": "DARN",
+            "channel_name": "Minutes of Meetings",
+            "webhook_url": VALID_WEBHOOK,
+        },
+    ).json()
 
-    exc = TeamsClientError("Teams request timed out", status_code=504, safe_code="TEAMS_TIMEOUT")
-    mapped = map_teams_error(exc)
-    assert mapped.status_code == 504
-    assert mapped.detail["code"] == "TEAMS_TIMEOUT"
-
-
-def test_format_minutes_unchanged_fields():
-    text = TeamsGraphClient.format_minutes(
-        "Standup", "standup", "2026-12-07", "We shipped the API."
+    meeting_id = submit(
+        client,
+        transcript="# Standup Notes\n- Nishi finished the frontend integration.\n- Dakshya updated Jira.",
     )
-    assert "Standup" in text
-    assert "We shipped the API." in text
+
+    sent_payloads = []
+
+    def fake_post(self, url, *, json=None, headers=None, **kwargs):
+        sent_payloads.append((url, json))
+        return _FakeHttpxResponse(202, headers={"x-ms-workflow-run-id": "run-xyz-999"})
+
+    with patch.object(httpx.Client, "post", fake_post):
+        r = client.post(
+            f"/api/v1/meetings/{meeting_id}/teams-post",
+            json={"team_id": ch["team_id"], "channel_id": ch["channel_id"]},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "sent"
+        assert body["message_id"] == "run-xyz-999"
+        assert body["web_url"] is None
+        assert body["already_posted"] is False
+
+        # Second post to same channel is idempotent
+        r_dup = client.post(
+            f"/api/v1/meetings/{meeting_id}/teams-post",
+            json={"team_id": ch["team_id"], "channel_id": ch["channel_id"]},
+        )
+        assert r_dup.status_code == 200
+        assert r_dup.json()["already_posted"] is True
+        assert len(sent_payloads) == 1
+
+    # Verify Adaptive Card structure & heading conversion
+    url_sent, card = sent_payloads[0]
+    assert url_sent == VALID_WEBHOOK
+    assert card["type"] == "message"
+    card_content = card["attachments"][0]["content"]
+    assert card_content["version"] == "1.4"
+    body_blocks = card_content["body"]
+    assert "**Standup Notes**" in body_blocks[2]["text"]
+
+    # Delete channel -> past teams_posts history is preserved
+    del_resp = client.delete(f"/api/v1/teams/channels/{ch['channel_id']}")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted"] is True
+
+    posts = client.get(f"/api/v1/meetings/{meeting_id}/teams-post").json()
+    assert len(posts) == 1
+    assert posts[0]["message_id"] == "run-xyz-999"
+    assert posts[0]["status"] == "sent"
+
+
+def test_teams_post_timeout_marks_unconfirmed_and_requires_confirm(fresh_db):
+    ch = client.post(
+        "/api/v1/teams/channels",
+        json={
+            "team_name": "DARN",
+            "channel_name": "Minutes of Meetings",
+            "webhook_url": VALID_WEBHOOK,
+        },
+    ).json()
+    meeting_id = submit(client)
+
+    def fake_timeout(self, url, *, json=None, headers=None, **kwargs):
+        raise httpx.TimeoutException("timed out")
+
+    with patch.object(httpx.Client, "post", fake_timeout):
+        r = client.post(
+            f"/api/v1/meetings/{meeting_id}/teams-post",
+            json={"team_id": ch["team_id"], "channel_id": ch["channel_id"]},
+        )
+        assert r.status_code == 504
+        assert r.json()["error"]["code"] == "TEAMS_TIMEOUT"
+
+    # Stored as unconfirmed
+    posts = client.get(f"/api/v1/meetings/{meeting_id}/teams-post").json()
+    assert posts[0]["status"] == "unconfirmed"
+
+    # Retrying without confirm_retry=True is blocked with 409
+    r_block = client.post(
+        f"/api/v1/meetings/{meeting_id}/teams-post",
+        json={"team_id": ch["team_id"], "channel_id": ch["channel_id"]},
+    )
+    assert r_block.status_code == 409
+    assert r_block.json()["error"]["code"] == "TEAMS_POST_UNCONFIRMED"
+
+    # Retrying with confirm_retry=True succeeds
+    with patch.object(
+        httpx.Client,
+        "post",
+        lambda self, url, **kw: _FakeHttpxResponse(202, headers={"x-ms-workflow-run-id": "run-retry-1"}),
+    ):
+        r_ok = client.post(
+            f"/api/v1/meetings/{meeting_id}/teams-post",
+            json={"team_id": ch["team_id"], "channel_id": ch["channel_id"], "confirm_retry": True},
+        )
+        assert r_ok.status_code == 200
+        assert r_ok.json()["status"] == "sent"
+        assert r_ok.json()["message_id"] == "run-retry-1"
+
+
+def test_seed_teams_webhook_from_env(fresh_db, monkeypatch):
+    monkeypatch.setenv("TEAMS_WEBHOOK_URL", VALID_WEBHOOK)
+    monkeypatch.setenv("TEAMS_TEAM_NAME", "DARN")
+    monkeypatch.setenv("TEAMS_CHANNEL_NAME", "Minutes of Meetings")
+    seed_teams_webhook_from_env()
+    seed_teams_webhook_from_env()  # idempotent
+    channels = store.get_db().list_teams_channels()
+    assert len(channels) == 1
+    assert channels[0].team_name == "DARN"
+    assert channels[0].channel_name == "Minutes of Meetings"

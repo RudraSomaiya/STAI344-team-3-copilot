@@ -69,10 +69,23 @@ CREATE TABLE IF NOT EXISTS teams_posts (
     web_url TEXT,
     posted_by TEXT,
     posted_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'sent' CHECK(status IN ('sending', 'sent', 'unconfirmed', 'failed')),
     safe_error_code TEXT,
     details TEXT,
     FOREIGN KEY (meeting_id) REFERENCES meetings(id) ON DELETE CASCADE,
     UNIQUE(meeting_id, channel_id)
+);
+"""
+
+CREATE_TEAMS_CHANNELS_TABLE = """
+CREATE TABLE IF NOT EXISTS teams_channels (
+    channel_id TEXT PRIMARY KEY,
+    team_id TEXT NOT NULL,
+    team_name TEXT NOT NULL,
+    channel_name TEXT NOT NULL,
+    encrypted_webhook_url TEXT NOT NULL,
+    added_by TEXT,
+    added_at TEXT NOT NULL
 );
 """
 
@@ -104,6 +117,10 @@ MEETINGS_MIGRATION_COLUMNS = [
     ("source_note_id", "TEXT"),
 ]
 
+TEAMS_POSTS_MIGRATION_COLUMNS = [
+    ("status", "TEXT NOT NULL DEFAULT 'sent'"),
+]
+
 CREATE_INDEXES = """
 CREATE INDEX IF NOT EXISTS idx_actions_meeting_id ON actions(meeting_id);
 CREATE INDEX IF NOT EXISTS idx_actions_state ON actions(state);
@@ -117,6 +134,7 @@ TABLE_SCHEMA_STATEMENTS = [
     CREATE_ACTIONS_TABLE,
     CREATE_RESULTS_TABLE,
     CREATE_TEAMS_POSTS_TABLE,
+    CREATE_TEAMS_CHANNELS_TABLE,
     CREATE_INTEGRATIONS_TABLE,
     CREATE_PROJECT_TEAMS_CHANNELS_TABLE,
 ]
