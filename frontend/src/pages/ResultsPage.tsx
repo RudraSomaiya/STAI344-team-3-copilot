@@ -530,29 +530,45 @@ export const ResultsPage: React.FC = () => {
             </div>
           </div>
         ) : teamsStatus && !teamsStatus.connected ? (
-          <div className="p-4 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <Link2 className="w-4 h-4 text-[var(--color-brand-plum)] shrink-0 mt-0.5" />
-              <div className="font-body-sm text-[var(--color-text-secondary)]">
-                No Microsoft Teams Workflows webhook channels are saved yet. Add a channel in Settings or copy the formatted minutes below.
+          <div className="flex flex-col gap-4">
+            <div className="p-4 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Link2 className="w-4 h-4 text-[var(--color-brand-plum)] shrink-0 mt-0.5" />
+                <div className="font-body-sm text-[var(--color-text-secondary)]">
+                  No Microsoft Teams Workflows webhook channels are saved yet. Add a channel in Settings or copy the formatted minutes below.
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyMinutes()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-sm font-semibold hover:bg-[var(--color-hover)] cursor-pointer"
+                >
+                  {copiedMinutes ? <Check className="w-4 h-4 text-[var(--color-status-success)]" /> : <Copy className="w-4 h-4" />}
+                  <span>{copiedMinutes ? 'Copied' : 'Copy minutes'}</span>
+                </button>
+                <Link
+                  to="/settings"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold"
+                >
+                  <Settings className="w-4 h-4" />
+                  <span>Add channel</span>
+                </Link>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => void handleCopyMinutes()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-label-sm font-semibold hover:bg-[var(--color-hover)] cursor-pointer"
-              >
-                {copiedMinutes ? <Check className="w-4 h-4 text-[var(--color-status-success)]" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedMinutes ? 'Copied' : 'Copy minutes'}</span>
-              </button>
-              <Link
-                to="/settings"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-primary-accent)] text-[var(--color-primary-accent-text)] font-label-lg font-semibold"
-              >
-                <Settings className="w-4 h-4" />
-                <span>Add channel</span>
-              </Link>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label-sm text-label-sm uppercase tracking-wider text-[var(--color-text-secondary)] font-semibold">
+                  Exact Message Preview
+                </span>
+                <span className="font-mono-sm text-[11px] text-[var(--color-text-secondary)]">
+                  Unchanged summary • No Jira links appended
+                </span>
+              </div>
+              <pre className="p-4 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)] font-sans text-sm text-[var(--color-text-primary)] whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                {previewMessage}
+              </pre>
             </div>
           </div>
         ) : (
