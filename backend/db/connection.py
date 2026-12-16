@@ -97,13 +97,24 @@ def _migrate_meetings_columns(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE meetings ADD COLUMN {col_name} {col_def};")
 
 
+def _migrate_teams_posts_columns(conn: sqlite3.Connection) -> None:
+    """Safely add PRD v1.2 status column to pre-existing teams_posts tables."""
+    from backend.db.schema import TEAMS_POSTS_MIGRATION_COLUMNS
+
+    existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(teams_posts)").fetchall()}
+    for col_name, col_def in TEAMS_POSTS_MIGRATION_COLUMNS:
+        if col_name not in existing_cols:
+            conn.execute(f"ALTER TABLE teams_posts ADD COLUMN {col_name} {col_def};")
+
+
 def init_db(db_path: Optional[Union[str, Path]] = None) -> None:
     """
-    Initialize database schema (tables, constraints, indexes) and migrate v1.0 columns.
+    Initialize database schema (tables, constraints, indexes) and migrate v1.0/v1.1 columns.
     Safe to call multiple times (IF NOT EXISTS).
     """
     with get_db_connection(db_path) as conn:
         for statement in TABLE_SCHEMA_STATEMENTS:
             conn.executescript(statement)
         _migrate_meetings_columns(conn)
+        _migrate_teams_posts_columns(conn)
         conn.executescript(CREATE_INDEXES)

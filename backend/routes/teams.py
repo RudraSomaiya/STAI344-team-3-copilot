@@ -1,175 +1,248 @@
+"""Teams Workflows Webhook & Minutes Posting Routes (PRD v1.2 §9.3, §9.5, §11.2)."""
+
 from typing import List
 
 from fastapi import APIRouter, HTTPException
 
 from backend import store
-from backend.integrations.teams_client import TeamsClientError, TeamsGraphClient
+from backend.integrations.teams_client import TeamsClientError, validate_webhook_url
 from backend.rules import get_allowed_projects
 from backend.schemas.integrations import (
-    ChannelItem,
+    ChannelSummary,
     ProjectTeamsChannel,
-    TeamItem,
-    TeamsChannelUpdate,
-    TeamsConnectStartResponse,
-    TeamsDisconnectStartResponse,
+    ProjectTeamsChannelRequest,
+    TeamsChannelCreateRequest,
+    TeamsChannelDeleteResponse,
+    TeamsChannelItem,
     TeamsPostRequest,
     TeamsPostResponse,
+    TeamSummary,
 )
 from backend.services.teams_gateway import (
-    disconnect_teams,
     get_teams_client,
-    issue_oauth_state,
-    load_access_token,
+    list_saved_channels,
+    list_saved_teams,
     map_teams_error,
-    require_teams_config,
 )
 
 router = APIRouter(tags=["teams"])
 
 
-@router.post("/teams/connect", response_model=TeamsConnectStartResponse)
-def teams_connect():
-    """Wispr-style connect: returns authorization_url + CSRF state for the frontend."""
-    client = get_teams_client()
-    require_teams_config(client)
-    state = issue_oauth_state()
+@router.post("/teams/channels", response_model=TeamsChannelItem, status_code=201)
+def add_teams_channel(body: TeamsChannelCreateRequest):
+    """Validate and save a Teams Workflows webhook channel (URL encrypted at rest)."""
     try:
-        url = client.authorize_url(state=state)
+        validated_url = validate_webhook_url(body.webhook_url)
     except TeamsClientError as exc:
         raise map_teams_error(exc)
-    return TeamsConnectStartResponse(authorization_url=url, state=state)
 
-
-@router.post("/teams/disconnect", response_model=TeamsDisconnectStartResponse)
-def teams_disconnect():
-    """Wispr-style disconnect: revoke stored Microsoft Teams credentials."""
-    removed = disconnect_teams()
-    message = (
-        "Disconnected Microsoft Teams account."
-        if removed
-        else "Microsoft Teams was already disconnected."
+    db = store.get_db()
+    rec = db.add_teams_channel(
+        team_name=body.team_name,
+        channel_name=body.channel_name,
+        webhook_url=validated_url,
+        added_by="settings",
     )
-    # End state is always disconnected for the frontend.
-    return TeamsDisconnectStartResponse(disconnected=True, message=message)
+    return TeamsChannelItem(**rec.to_public_dict())
 
 
-@router.get("/teams/teams", response_model=List[TeamItem])
+@router.get("/teams/channels", response_model=List[TeamsChannelItem])
+def list_all_teams_channels():
+    """List all saved Teams Workflows webhook channels (without webhook URLs)."""
+    db = store.get_db()
+    return [TeamsChannelItem(**rec.to_public_dict()) for rec in db.list_teams_channels()]
+
+
+@router.delete("/teams/channels/{channel_id}", response_model=TeamsChannelDeleteResponse)
+def delete_teams_channel(channel_id: str):
+    """Remove a saved Teams webhook channel. Past teams_posts history is preserved."""
+    db = store.get_db()
+    deleted = db.delete_teams_channel(channel_id)
+    if not deleted:
+        raise HTTPException(
+            404,
+            detail={
+                "code": "TEAMS_CHANNEL_NOT_FOUND",
+                "message": "Teams channel not found.",
+            },
+        )
+    return TeamsChannelDeleteResponse(
+        deleted=True,
+        channel_id=channel_id,
+        message="Teams channel removed.",
+    )
+
+
+@router.get("/teams/teams", response_model=List[TeamSummary])
 def list_teams():
-    client = get_teams_client()
-    token = load_access_token(client)
-    try:
-        return [
-            TeamItem(id=t["id"], display_name=t.get("display_name") or t.get("displayName") or "")
-            for t in client.list_teams(token)
-        ]
-    except TeamsClientError as exc:
-        raise map_teams_error(exc)
+    """List teams that have at least one saved Teams Workflows webhook channel."""
+    return [TeamSummary(**item) for item in list_saved_teams()]
 
 
-@router.get("/teams/{team_id}/channels", response_model=List[ChannelItem])
+@router.get("/teams/{team_id}/channels", response_model=List[ChannelSummary])
 def list_channels(team_id: str):
-    client = get_teams_client()
-    token = load_access_token(client)
-    try:
-        return [
-            ChannelItem(
-                id=c["id"],
-                display_name=c.get("display_name") or c.get("displayName") or "",
-            )
-            for c in client.list_channels(token, team_id)
-        ]
-    except TeamsClientError as exc:
-        raise map_teams_error(exc)
+    """List saved channels for the selected team."""
+    return [ChannelSummary(**item) for item in list_saved_channels(team_id)]
 
 
 @router.put("/projects/{project_key}/teams-channel", response_model=ProjectTeamsChannel)
-def set_project_teams_channel(project_key: str, body: TeamsChannelUpdate):
-    key = project_key.strip().upper()
-    if key not in get_allowed_projects():
-        raise HTTPException(400, detail=f"Project {project_key} is not allowed")
-    record = store.get_db().set_project_teams_channel(
-        key, body.team_id, body.channel_id, body.team_name, body.channel_name
+def set_project_teams_channel(project_key: str, body: ProjectTeamsChannelRequest):
+    """Save the default Teams channel for an allowlisted Jira project."""
+    clean_key = project_key.strip().upper()
+    if clean_key not in get_allowed_projects():
+        raise HTTPException(
+            404,
+            detail={
+                "code": "PROJECT_NOT_FOUND",
+                "message": f"Project '{clean_key}' is not in the allowlist.",
+            },
+        )
+
+    db = store.get_db()
+    channel_rec = db.get_teams_channel(body.channel_id)
+    if channel_rec is None:
+        raise HTTPException(
+            404,
+            detail={
+                "code": "TEAMS_CHANNEL_NOT_FOUND",
+                "message": "Selected Teams channel does not exist or was deleted.",
+            },
+        )
+
+    saved = db.set_project_teams_channel(
+        clean_key,
+        team_id=channel_rec.team_id,
+        channel_id=channel_rec.channel_id,
+        team_name=body.team_name or channel_rec.team_name,
+        channel_name=body.channel_name or channel_rec.channel_name,
     )
     return ProjectTeamsChannel(
-        project_key=record.project_key,
-        team_id=record.team_id,
-        channel_id=record.channel_id,
-        team_name=record.team_name,
-        channel_name=record.channel_name,
+        project_key=saved.project_key,
+        team_id=saved.team_id,
+        channel_id=saved.channel_id,
+        team_name=saved.team_name,
+        channel_name=saved.channel_name,
     )
 
 
 @router.post("/meetings/{meeting_id}/teams-post", response_model=TeamsPostResponse)
 def post_meeting_to_teams(meeting_id: str, body: TeamsPostRequest):
-    """Post meeting minutes to Teams. Independent of Jira apply. At-most-once per channel."""
+    """Explicitly post meeting minutes to a saved Microsoft Teams Workflows webhook channel."""
     db = store.get_db()
     meeting = db.get_meeting(meeting_id)
     if meeting is None:
-        raise HTTPException(404, detail="Meeting not found")
-    if meeting.status == "processing":
-        raise HTTPException(409, detail="Meeting is still processing")
-
-    team_id = (body.team_id or "").strip()
-    channel_id = (body.channel_id or "").strip()
-    if not team_id or not channel_id:
-        default = db.get_project_teams_channel(meeting.project_key)
-        if default is None:
-            raise HTTPException(400, detail={
-                "code": "TEAMS_CHANNEL_REQUIRED",
-                "message": (
-                    "Provide team_id and channel_id, or save a default Teams channel "
-                    "for the project."
-                ),
-            })
-        team_id = team_id or default.team_id
-        channel_id = channel_id or default.channel_id
-
-    # Idempotent replay: any prior successful post for this meeting+channel.
-    existing = db.get_teams_post(meeting_id, channel_id)
-    if existing and not existing.safe_error_code and (existing.web_url or existing.message_id):
-        return TeamsPostResponse(
-            meeting_id=meeting_id,
-            team_id=existing.team_id,
-            channel_id=existing.channel_id,
-            message_id=existing.message_id,
-            web_url=existing.web_url,
-            posted_by=existing.posted_by,
-            posted_at=existing.posted_at,
-            safe_error_code=existing.safe_error_code,
-            replayed=True,
+        raise HTTPException(
+            404,
+            detail={"code": "MEETING_NOT_FOUND", "message": "Meeting not found"},
         )
 
-    client = get_teams_client()
-    token = load_access_token(client)
-    # PRD §7.4 / §11.2: when summary omitted, post the transcript unchanged.
-    summary = body.summary if body.summary is not None else meeting.transcript
-    content = TeamsGraphClient.format_minutes(
-        title=meeting.title,
-        meeting_type=getattr(meeting, "meeting_type", None) or "standup",
-        meeting_date=meeting.meeting_date,
-        summary=summary,
-    )
-    try:
-        posted = client.post_channel_message(token, team_id, channel_id, content)
-    except TeamsClientError as exc:
-        raise map_teams_error(exc)
+    channel_rec = db.get_teams_channel(body.channel_id)
+    if channel_rec is None:
+        raise HTTPException(
+            404,
+            detail={
+                "code": "TEAMS_CHANNEL_NOT_FOUND",
+                "message": "Selected Teams channel no longer exists. Please select another channel.",
+            },
+        )
 
-    record = db.save_teams_post(
+    existing = db.get_teams_post(meeting_id, body.channel_id)
+    if existing is not None:
+        if existing.status == "sent":
+            return TeamsPostResponse(
+                id=existing.id,
+                meeting_id=existing.meeting_id,
+                team_id=existing.team_id,
+                channel_id=existing.channel_id,
+                message_id=existing.message_id,
+                web_url=existing.web_url,
+                posted_by=existing.posted_by,
+                posted_at=existing.posted_at,
+                status="sent",
+                safe_error_code=existing.safe_error_code,
+                already_posted=True,
+            )
+        if existing.status == "sending":
+            raise HTTPException(
+                409,
+                detail={
+                    "code": "TEAMS_POST_IN_PROGRESS",
+                    "message": "A Teams post for this meeting and channel is already in progress.",
+                },
+            )
+        if existing.status == "unconfirmed" and not body.confirm_retry:
+            raise HTTPException(
+                409,
+                detail={
+                    "code": "TEAMS_POST_UNCONFIRMED",
+                    "message": "A previous Teams post timed out and may have been delivered. Check the channel and confirm before retrying.",
+                },
+            )
+
+    webhook_url = db.get_teams_channel_webhook_url(body.channel_id)
+    if not webhook_url:
+        raise HTTPException(
+            404,
+            detail={
+                "code": "TEAMS_CHANNEL_NOT_FOUND",
+                "message": "Webhook configuration for this channel is missing.",
+            },
+        )
+
+    team_id = body.team_id or channel_rec.team_id
+    db.save_teams_post(
         meeting_id=meeting_id,
         team_id=team_id,
-        channel_id=channel_id,
-        message_id=posted.get("id"),
-        web_url=posted.get("webUrl"),
-        posted_by="signed-in-user",
+        channel_id=channel_rec.channel_id,
+        posted_by="webhook",
+        status="sending",
+    )
+
+    client = get_teams_client()
+    card = client.format_adaptive_card(
+        title=meeting.title,
+        meeting_type=meeting.meeting_type,
+        meeting_date=meeting.meeting_date,
+        project_key=meeting.project_key,
+        summary=meeting.transcript,
+    )
+
+    try:
+        posted = client.post_webhook_card(webhook_url, card)
+    except TeamsClientError as exc:
+        post_status = "unconfirmed" if exc.code == "TEAMS_TIMEOUT" else "failed"
+        db.save_teams_post(
+            meeting_id=meeting_id,
+            team_id=team_id,
+            channel_id=channel_rec.channel_id,
+            posted_by="webhook",
+            status=post_status,
+            safe_error_code=exc.code,
+            details=exc.message,
+        )
+        raise map_teams_error(exc)
+
+    rec = db.save_teams_post(
+        meeting_id=meeting_id,
+        team_id=team_id,
+        channel_id=channel_rec.channel_id,
+        message_id=posted.get("message_id"),
+        web_url=posted.get("web_url"),
+        posted_by="webhook",
+        status="sent",
+        safe_error_code=None,
+        details={"team_name": channel_rec.team_name, "channel_name": channel_rec.channel_name},
     )
     return TeamsPostResponse(
-        meeting_id=meeting_id,
-        team_id=record.team_id,
-        channel_id=record.channel_id,
-        message_id=record.message_id,
-        web_url=record.web_url,
-        posted_by=record.posted_by,
-        posted_at=record.posted_at,
-        safe_error_code=record.safe_error_code,
-        replayed=False,
+        id=rec.id,
+        meeting_id=rec.meeting_id,
+        team_id=rec.team_id,
+        channel_id=rec.channel_id,
+        message_id=rec.message_id,
+        web_url=rec.web_url,
+        posted_by=rec.posted_by,
+        posted_at=rec.posted_at,
+        status="sent",
+        safe_error_code=rec.safe_error_code,
+        already_posted=False,
     )

@@ -124,11 +124,13 @@ class TeamsPostRecord:
     web_url: Optional[str] = None
     posted_by: Optional[str] = None
     posted_at: str = ""
+    status: str = "sent"  # 'sending', 'sent', 'unconfirmed', 'failed'
     safe_error_code: Optional[str] = None
     details: Optional[str] = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> TeamsPostRecord:
+        keys = row.keys()
         return cls(
             id=row["id"],
             meeting_id=row["meeting_id"],
@@ -138,9 +140,47 @@ class TeamsPostRecord:
             web_url=row["web_url"],
             posted_by=row["posted_by"],
             posted_at=row["posted_at"],
+            status=row["status"] if "status" in keys else "sent",
             safe_error_code=row["safe_error_code"],
             details=row["details"],
         )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class TeamsChannelRecord:
+    channel_id: str
+    team_id: str
+    team_name: str
+    channel_name: str
+    encrypted_webhook_url: str
+    added_by: Optional[str] = None
+    added_at: str = ""
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> TeamsChannelRecord:
+        return cls(
+            channel_id=row["channel_id"],
+            team_id=row["team_id"],
+            team_name=row["team_name"],
+            channel_name=row["channel_name"],
+            encrypted_webhook_url=row["encrypted_webhook_url"],
+            added_by=row["added_by"],
+            added_at=row["added_at"],
+        )
+
+    def to_public_dict(self) -> Dict[str, Any]:
+        """Safe API representation omitting the encrypted webhook URL."""
+        return {
+            "channel_id": self.channel_id,
+            "team_id": self.team_id,
+            "team_name": self.team_name,
+            "channel_name": self.channel_name,
+            "added_by": self.added_by,
+            "added_at": self.added_at,
+        }
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
