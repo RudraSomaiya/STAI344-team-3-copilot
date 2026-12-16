@@ -29,8 +29,8 @@ runs fully offline with a mock AI and two fake tickets.
 | `CORS_ORIGINS` | Allowed browser origins (comma-separated) | `http://localhost:5173` |
 | `JIRA_MODE` | `real` reads open tickets from Jira and enables the apply endpoint | off |
 | `DARN_DB_PATH` | SQLite file | `data/darn.db` (git-ignored) |
-| `DARN_TOKEN_KEY` | Fernet key for Wispr/Teams OAuth tokens at rest | local key file if unset |
-| `MS_CLIENT_ID`, `MS_TENANT_ID`, `MS_CLIENT_SECRET`, `MS_REDIRECT_URI` | Microsoft Teams OAuth (see `.env.example`) | |
+| `DARN_TOKEN_KEY` | Fernet key for Wispr OAuth tokens & Teams webhook URLs at rest | local key file if unset |
+| `TEAMS_WEBHOOK_URL`, `TEAMS_TEAM_NAME`, `TEAMS_CHANNEL_NAME` | Optional startup seed for Teams Workflows webhook channel (PRD v1.2) | `DARN` / `Minutes of Meetings` |
 | `GROQ_API_KEY` | Needed for the two Groq models | |
 | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | Jira connection (see `.env.example`) | |
 | `JIRA_ALLOWLISTED_PROJECTS` | Projects the API may use and write to | `TEST` |
@@ -56,25 +56,25 @@ Ids are text: `meet_...` for meetings and `act_...` for actions.
 |---|---|
 | `GET /health` | The API is running |
 | `GET /api/v1/projects` | Projects the user may choose |
+| `GET /api/v1/projects/{key}/roster` | Constrained team roster for an allowlisted project |
 | `POST /api/v1/meetings` | Submit title, meeting_date, project_key, transcript (up to 15,000 characters), optional `meeting_type` / `source` / `source_note_id`. Prompt-injection notes are rejected with 422 before any AI call. Returns 202 and a meeting_id |
 | `POST /api/v1/meetings/{id}/retry` | Run a failed meeting again (409 unless it failed) |
 | `GET /api/v1/meetings` | History of meetings, newest first |
 | `GET /api/v1/meetings/{id}` | Status (`processing`, `ready`, `applied`, `failed`), model used, actions, problems, results, and `teams_posts`. `message` says so when nothing actionable was found |
+| `GET /api/v1/meetings/{id}/tickets` | Eligible open Jira tickets from the meeting snapshot for constrained editing |
 | `GET /api/v1/meetings/{id}/teams-post` | Prior Teams posts for History/Results reload |
 | `PATCH /api/v1/actions/{id}` | Edit an action before approval. Editing an approved action clears the approval |
 | `POST /api/v1/actions/{id}/approve` | Approve a pending action |
 | `POST /api/v1/actions/{id}/reject` | Reject a pending or approved action |
 | `POST /api/v1/meetings/{id}/apply` | Write every approved action to Jira (needs `JIRA_MODE=real`). Returns one result per action. A second call returns the stored results and runs nothing again |
-| `GET /api/v1/integrations` | Top-level `wispr_flow` + `microsoft_teams` status objects, plus `project_teams_defaults` |
-| `POST /api/v1/teams/connect` | Start Teams OAuth; returns `{authorization_url, state}` (Wispr-style) |
-| `POST /api/v1/teams/disconnect` | Disconnect Teams; returns `{disconnected, message}` |
-| `GET /api/v1/integrations/teams/connect` | Legacy connect route (`authorize_url` only); prefer `POST /teams/connect` |
-| `GET /api/v1/integrations/teams/callback` | OAuth callback; stores encrypted tokens and redirects to the frontend |
-| `DELETE /api/v1/integrations/teams` | Legacy disconnect; prefer `POST /teams/disconnect` |
-| `GET /api/v1/teams/teams` | List joined Teams (`id`, `display_name`) |
-| `GET /api/v1/teams/{team_id}/channels` | List channels (`id`, `display_name`) |
+| `GET /api/v1/integrations` | Top-level `wispr_flow`, `microsoft_teams` (saved webhook channels count), `jira` status objects, plus `project_teams_defaults` |
+| `POST /api/v1/teams/channels` | Validate and save a Teams Workflows webhook channel (URL encrypted at rest, never returned) |
+| `GET /api/v1/teams/channels` | List saved Teams webhook channels (without webhook URLs) |
+| `DELETE /api/v1/teams/channels/{channel_id}` | Remove a saved Teams webhook channel (past `teams_posts` history preserved) |
+| `GET /api/v1/teams/teams` | List teams with saved webhook channels (`id`, `display_name`) |
+| `GET /api/v1/teams/{team_id}/channels` | List saved channels for a team (`id`, `display_name`) |
 | `PUT /api/v1/projects/{key}/teams-channel` | Save the default Teams channel for a project |
-| `POST /api/v1/meetings/{id}/teams-post` | Post meeting minutes to Teams (defaults to unchanged transcript). Replay returns the stored `web_url` and does not double-post |
+| `POST /api/v1/meetings/{id}/teams-post` | Post Adaptive Card v1.4 meeting minutes via Teams Workflows webhook (returns `x-ms-workflow-run-id`, handles `unconfirmed` timeout + per-channel idempotency) |
 
 ## Errors
 

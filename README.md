@@ -23,7 +23,28 @@ Version 0: the starter pack, unchanged. It is a small chat page that sends your 
 | `evals/benchmark_models.py`, `evals/models.yaml` | Compares the models listed in `models.yaml` on the meeting notes (PM-68). |
 | `docs/` | Findings and design notes, e.g. `PM-42-transcript-to-actions.md`. |
 
-## How to run it
+## How to run the full-stack application (PRD v1.2)
+
+1. **Backend (FastAPI):** Copy `.env.example` to `.env` and fill in your `GROQ_API_KEY`, `JIRA_*` (`JIRA_ALLOWLISTED_PROJECTS=TEST`), `DARN_TOKEN_KEY`, and optionally `TEAMS_WEBHOOK_URL` / `WISPR_*`:
+
+    ```powershell
+    python -m venv .venv
+    .venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+    python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+    ```
+
+2. **Frontend (React + Vite):**
+
+    ```powershell
+    cd frontend
+    npm.cmd ci
+    npm.cmd run dev
+    ```
+
+    Open `http://localhost:5173`. See [frontend/README.md](frontend/README.md) and [docs/backend-api.md](docs/backend-api.md) for full integration, Teams Workflows webhook setup, and testing instructions.
+
+## How to run the legacy v0 Streamlit prototype
 
 You need Python 3.10 or newer and [Ollama](https://ollama.com/download).
 
