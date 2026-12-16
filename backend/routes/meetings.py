@@ -105,3 +105,24 @@ def list_meeting_teams_posts(meeting_id: str):
         )
         for p in db.list_teams_posts_for_meeting(meeting_id)
     ]
+
+
+@router.get("/meetings/{meeting_id}/tickets")
+def list_meeting_eligible_tickets(meeting_id: str):
+    """Return eligible open Jira tickets from the meeting's snapshot for constrained editing."""
+    db = store.get_db()
+    meeting = db.get_meeting(meeting_id)
+    if meeting is None:
+        raise HTTPException(status_code=404, detail="Meeting not found")
+    snapshot = store.get_snapshot(meeting)
+    items = [
+        {
+            "key": t.get("key", key),
+            "summary": t.get("summary", ""),
+            "status": t.get("status", "To Do"),
+            "assignee": t.get("assignee"),
+        }
+        for key, t in snapshot.items()
+    ]
+    items.sort(key=lambda item: item["key"])
+    return items
