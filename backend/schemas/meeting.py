@@ -53,6 +53,7 @@ class TeamsPostItem(BaseModel):
     web_url: Optional[str] = None
     posted_by: Optional[str] = None
     posted_at: str = ""
+    status: str = "sent"
     safe_error_code: Optional[str] = None
 
 

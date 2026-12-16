@@ -581,3 +581,132 @@ def test_project_teams_channels_upsert_and_list(db: DarnDatabase):
     assert updated.channel_id == "chan_general"
     assert db.get_project_teams_channel("TEST").channel_name == "General"
     assert len(db.list_project_teams_channels()) == 1
+
+
+def test_migrate_pre_v1_2_database_preserves_all_records_and_is_idempotent(tmp_path, monkeypatch):
+    """Migrating a pre-v1.2 SQLite DB must add teams_channels & teams_posts.status without losing data."""
+    import sqlite3
+    from backend.db.connection import init_db
+    from backend.db.crypto import encrypt_tokens, generate_token_key
+
+    db_file = tmp_path / "legacy_v1_1.db"
+    monkeypatch.setenv("DARN_TOKEN_KEY", generate_token_key())
+
+    # Build a pre-v1.2 database (meetings without v1.1 columns, teams_posts without status, no teams_channels)
+    conn = sqlite3.connect(str(db_file))
+    conn.executescript(
+        """
+        CREATE TABLE meetings (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            meeting_date TEXT NOT NULL,
+            project_key TEXT NOT NULL,
+            transcript TEXT NOT NULL,
+            status TEXT NOT NULL,
+            model TEXT,
+            created_at TEXT NOT NULL,
+            error TEXT
+        );
+        CREATE TABLE actions (
+            id TEXT PRIMARY KEY,
+            meeting_id TEXT NOT NULL,
+            evidence TEXT NOT NULL,
+            type TEXT NOT NULL,
+            issue_key TEXT,
+            summary TEXT,
+            description TEXT,
+            assignee TEXT,
+            target_status TEXT,
+            blocker TEXT,
+            state TEXT NOT NULL DEFAULT 'pending',
+            problem_reason TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE results (
+            action_id TEXT PRIMARY KEY,
+            outcome TEXT NOT NULL,
+            jira_key TEXT,
+            jira_url TEXT,
+            safe_error_code TEXT,
+            applied_at TEXT NOT NULL,
+            details TEXT
+        );
+        CREATE TABLE teams_posts (
+            id TEXT PRIMARY KEY,
+            meeting_id TEXT NOT NULL,
+            team_id TEXT NOT NULL,
+            channel_id TEXT NOT NULL,
+            message_id TEXT,
+            web_url TEXT,
+            posted_by TEXT,
+            posted_at TEXT NOT NULL,
+            safe_error_code TEXT,
+            details TEXT,
+            UNIQUE(meeting_id, channel_id)
+        );
+        CREATE TABLE integrations (
+            service TEXT PRIMARY KEY,
+            connected_account TEXT,
+            encrypted_tokens TEXT,
+            expires_at TEXT,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE project_teams_channels (
+            project_key TEXT PRIMARY KEY,
+            team_id TEXT NOT NULL,
+            team_name TEXT,
+            channel_id TEXT NOT NULL,
+            channel_name TEXT,
+            updated_at TEXT NOT NULL
+        );
+        """
+    )
+    wispr_cipher = encrypt_tokens({"access_token": "wispr-tok-123"}, db_path=db_file)
+    conn.execute(
+        "INSERT INTO meetings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("mtg_legacy_1", "Legacy Standup", "2026-12-01", "TEST", "Notes", "applied", "qwen", "2026-12-01T09:00:00Z", None),
+    )
+    conn.execute(
+        "INSERT INTO actions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("act_legacy_1", "mtg_legacy_1", "Quote", "create", None, "Legacy Task", None, "Nishi Kasat", None, None, "applied", None, "2026-12-01T09:00:00Z", "2026-12-01T09:01:00Z"),
+    )
+    conn.execute(
+        "INSERT INTO results VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("act_legacy_1", "success", "TEST-55", "https://jira.example/browse/TEST-55", None, "2026-12-01T09:02:00Z", None),
+    )
+    conn.execute(
+        "INSERT INTO teams_posts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("tpost_1", "mtg_legacy_1", "team_1", "chan_1", "msg_1", "https://teams.example/msg_1", "user", "2026-12-01T09:05:00Z", None, None),
+    )
+    conn.execute(
+        "INSERT INTO integrations VALUES (?, ?, ?, ?, ?)",
+        ("wispr_flow", "nishi@example.com", wispr_cipher, None, "2026-12-01T08:00:00Z"),
+    )
+    conn.execute(
+        "INSERT INTO project_teams_channels VALUES (?, ?, ?, ?, ?, ?)",
+        ("TEST", "team_1", "DARN", "chan_1", "Minutes", "2026-12-01T08:00:00Z"),
+    )
+    conn.commit()
+    conn.close()
+
+    # Repeated startup migrations must succeed cleanly
+    init_db(db_file)
+    init_db(db_file)
+
+    migrated = DarnDatabase(db_path=db_file)
+    mtg = migrated.get_meeting("mtg_legacy_1")
+    assert mtg is not None and mtg.title == "Legacy Standup"
+    res = migrated.get_result("act_legacy_1")
+    assert res is not None and res.jira_key == "TEST-55"
+    posts = migrated.list_teams_posts_for_meeting("mtg_legacy_1")
+    assert len(posts) == 1 and posts[0].status == "sent"
+    assert migrated.get_integration_tokens("wispr_flow") == {"access_token": "wispr-tok-123"}
+    assert migrated.get_project_teams_channel("TEST").channel_id == "chan_1"
+
+    # New v1.2 teams_channels table works on migrated DB
+    ch = migrated.add_teams_channel(
+        "DARN", "Minutes of Meetings", "https://prod.westus.logic.azure.com/workflows/1"
+    )
+    assert len(migrated.list_teams_channels()) == 1
+    assert migrated.get_teams_channel_webhook_url(ch.channel_id) == "https://prod.westus.logic.azure.com/workflows/1"

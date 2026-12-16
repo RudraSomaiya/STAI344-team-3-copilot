@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.errors import register_error_handling
 from backend.jira.pool import shutdown_jira_mcp_pool
+from backend.services.teams_gateway import seed_teams_webhook_from_env
 from backend.routes.actions import router as actions_router
 from backend.routes.apply import router as apply_router
 from backend.routes.integrations import router as integrations_router
@@ -21,6 +22,7 @@ load_dotenv()  # .env in the repo root (git-ignored): AI_MODE, JIRA_MODE and the
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage server-wide resources cleanly, closing persistent MCP subprocesses on exit."""
+    seed_teams_webhook_from_env()
     try:
         yield
     finally:
