@@ -71,10 +71,12 @@ Ids are text: `meet_...` for meetings and `act_...` for actions.
 | `POST /api/v1/teams/channels` | Validate and save a Teams Workflows webhook channel (URL encrypted at rest, never returned) |
 | `GET /api/v1/teams/channels` | List saved Teams webhook channels (without webhook URLs) |
 | `DELETE /api/v1/teams/channels/{channel_id}` | Remove a saved Teams webhook channel (past `teams_posts` history preserved) |
+| `POST /api/v1/teams/channels/{channel_id}/test` | Send a small `[TEST] Jira Copilot connection check` card to check the webhook still works. Returns `{ok, channel_id, status, message_id}`; keeps no `teams_posts` record |
 | `GET /api/v1/teams/teams` | List teams with saved webhook channels (`id`, `display_name`) |
 | `GET /api/v1/teams/{team_id}/channels` | List saved channels for a team (`id`, `display_name`) |
 | `PUT /api/v1/projects/{key}/teams-channel` | Save the default Teams channel for a project |
-| `POST /api/v1/meetings/{id}/teams-post` | Post Adaptive Card v1.4 meeting minutes via Teams Workflows webhook (returns `x-ms-workflow-run-id`, handles `unconfirmed` timeout + per-channel idempotency) |
+| `POST /api/v1/meetings/{id}/teams-post` | Post Adaptive Card v1.4 meeting minutes via Teams Workflows webhook (returns `x-ms-workflow-run-id`, handles `unconfirmed` timeout + per-channel idempotency). One atomic claim per meeting and channel, so two requests never both post; a post left in `sending` for over 2 minutes becomes `unconfirmed` and needs `confirm_retry: true` |
+| `GET /api/v1/meetings/{id}/teams-preview` | Exact text of the card `teams-post` would send (`{meeting_id, text, shortened}`). Heading lines become bold; a card over 26,000 bytes is shortened at a line break with a note |
 
 ## Errors
 
@@ -84,6 +86,10 @@ Ids are text: `meet_...` for meetings and `act_...` for actions.
 
 Codes: `BAD_REQUEST` 400, `ACTION_NOT_APPROVED` 400, `NOT_FOUND` 404, `INVALID_STATE` 409,
 `VALIDATION_ERROR` 422, `JIRA_NOT_CONFIGURED` 503, `DEPENDENCY_ERROR` 503, `INTERNAL_ERROR` 500.
+Teams codes: `INVALID_WEBHOOK_URL` 400, `TEAMS_CHANNEL_NOT_FOUND` 404, `TEAMS_WEBHOOK_NOT_FOUND` 404,
+`TEAMS_PERMISSION_DENIED` 403, `TEAMS_POST_IN_PROGRESS` 409, `TEAMS_POST_UNCONFIRMED` 409,
+`TEAMS_RATE_LIMITED` 429 (`details` holds `retry_after` when Teams sends it), `TEAMS_CARD_REJECTED` 502,
+`TEAMS_POST_FAILED` 502, `TEAMS_TIMEOUT` 504. No response or log line contains the webhook URL.
 The same id is sent in the `X-Request-ID` header. Logs hold routes, timings and outcomes, never the
 notes or credentials.
 
@@ -94,6 +100,7 @@ python -m pytest tests -q          # offline: no model, no Jira, a temporary dat
 python -m backend.verify_ai        # Rudra's validation code works with the backend
 python -m backend.verify_ai --live # also asks the real model chain
 python -m backend.verify_ai --jira # also reads open tickets from Jira
+python -m backend.teams_smoke     # sends one [TEST] card to TEAMS_WEBHOOK_URL (prints the run ID, never the URL)
 ```
 
 ## Known limits
