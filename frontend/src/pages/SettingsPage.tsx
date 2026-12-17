@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Send,
   Sun,
   Trash2,
   Unlink,
@@ -47,6 +48,8 @@ export const SettingsPage: React.FC = () => {
   const [newWebhookUrl, setNewWebhookUrl] = useState('');
   const [addingChannel, setAddingChannel] = useState(false);
   const [deletingChannelId, setDeletingChannelId] = useState<string | null>(null);
+  const [testingChannelId, setTestingChannelId] = useState<string | null>(null);
+  const [testedChannelId, setTestedChannelId] = useState<string | null>(null);
   const [teamsError, setTeamsError] = useState<string | null>(null);
   const [channelReloadKey, setChannelReloadKey] = useState(0);
 
@@ -174,6 +177,23 @@ export const SettingsPage: React.FC = () => {
       setTeamsError(err instanceof Error ? err.message : 'Failed to remove Teams channel.');
     } finally {
       setDeletingChannelId(null);
+    }
+  };
+
+  // Sends a small [TEST] card so the user can check a saved webhook still works (PM-150).
+  const handleTestTeamsChannel = async (channelId: string) => {
+    if (testingChannelId) return;
+    setTestingChannelId(channelId);
+    setTestedChannelId(null);
+    setTeamsError(null);
+    try {
+      await analysisService.testTeamsWebhookChannel(channelId);
+      setTestedChannelId(channelId);
+      window.setTimeout(() => setTestedChannelId((cur) => (cur === channelId ? null : cur)), 4000);
+    } catch (err) {
+      setTeamsError(err instanceof Error ? err.message : 'The test message could not be sent.');
+    } finally {
+      setTestingChannelId(null);
     }
   };
 
@@ -388,6 +408,23 @@ export const SettingsPage: React.FC = () => {
                         </span>
                         <span className="text-[var(--color-text-secondary)]"> → #{ch.channelName}</span>
                       </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={testingChannelId !== null}
+                        onClick={() => void handleTestTeamsChannel(ch.channelId)}
+                        aria-label={`Send a test message to ${ch.teamName} #${ch.channelName}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-container)] cursor-pointer disabled:opacity-50"
+                      >
+                        {testingChannelId === ch.channelId ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : testedChannelId === ch.channelId ? (
+                          <Check className="w-3.5 h-3.5 text-[var(--color-status-success)]" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" />
+                        )}
+                        <span>{testedChannelId === ch.channelId ? 'Test sent' : 'Send test'}</span>
+                      </button>
                       <button
                         type="button"
                         disabled={deletingChannelId === ch.channelId}
@@ -401,6 +438,7 @@ export const SettingsPage: React.FC = () => {
                           <Trash2 className="w-3.5 h-3.5" />
                         )}
                       </button>
+                      </div>
                     </div>
                   ))}
                 </div>
