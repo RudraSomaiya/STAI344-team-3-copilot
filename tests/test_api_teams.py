@@ -137,10 +137,13 @@ def test_teams_post_adaptive_card_idempotency_and_channel_delete(fresh_db):
     )
 
     sent_payloads = []
+    orig_post = httpx.Client.post
 
-    def fake_post(self, url, *, json=None, headers=None, **kwargs):
-        sent_payloads.append((url, json))
-        return _FakeHttpxResponse(202, headers={"x-ms-workflow-run-id": "run-xyz-999"})
+    def fake_post(self, url, *args, **kwargs):
+        if str(url).startswith("https://"):
+            sent_payloads.append((str(url), kwargs.get("json")))
+            return _FakeHttpxResponse(202, headers={"x-ms-workflow-run-id": "run-xyz-999"})
+        return orig_post(self, url, *args, **kwargs)
 
     with patch.object(httpx.Client, "post", fake_post):
         r = client.post(
@@ -194,8 +197,12 @@ def test_teams_post_timeout_marks_unconfirmed_and_requires_confirm(fresh_db):
     ).json()
     meeting_id = submit(client)
 
-    def fake_timeout(self, url, *, json=None, headers=None, **kwargs):
-        raise httpx.TimeoutException("timed out")
+    orig_post = httpx.Client.post
+
+    def fake_timeout(self, url, *args, **kwargs):
+        if str(url).startswith("https://"):
+            raise httpx.TimeoutException("timed out")
+        return orig_post(self, url, *args, **kwargs)
 
     with patch.object(httpx.Client, "post", fake_timeout):
         r = client.post(
@@ -218,11 +225,12 @@ def test_teams_post_timeout_marks_unconfirmed_and_requires_confirm(fresh_db):
     assert r_block.json()["error"]["code"] == "TEAMS_POST_UNCONFIRMED"
 
     # Retrying with confirm_retry=True succeeds
-    with patch.object(
-        httpx.Client,
-        "post",
-        lambda self, url, **kw: _FakeHttpxResponse(202, headers={"x-ms-workflow-run-id": "run-retry-1"}),
-    ):
+    def fake_retry_ok(self, url, *args, **kwargs):
+        if str(url).startswith("https://"):
+            return _FakeHttpxResponse(202, headers={"x-ms-workflow-run-id": "run-retry-1"})
+        return orig_post(self, url, *args, **kwargs)
+
+    with patch.object(httpx.Client, "post", fake_retry_ok):
         r_ok = client.post(
             f"/api/v1/meetings/{meeting_id}/teams-post",
             json={"team_id": ch["team_id"], "channel_id": ch["channel_id"], "confirm_retry": True},
