@@ -13,18 +13,23 @@ Only external network boundaries (core.actions.chat and Jira MCP transport) are 
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import time
 from typing import Dict
+from unittest.mock import patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from backend import rules, store, tickets
 from backend.db.result_store import SqliteActionResultStore
+from backend.integrations.wispr_client import WisprConfig, WisprMcpClient
 from backend.jira.client import JiraMcpClient
 from backend.jira.service import JiraIssueService
 from backend.main import app
+from backend.routes.wispr import get_wispr_client
 from backend.services.jira_gateway import get_jira_service
 from core import actions as core_actions
 from core.llm import ChatResult, LLMError
@@ -376,11 +381,30 @@ def test_full_backend_e2e_allowlist_guard_and_restart_edit_survival(e2e_env):
     assert store.get_db().get_action(action_id).issue_key == "TEST-11"
 
 
+class _FakeWebhookResponse:
+    def __init__(self, status_code: int, headers: Dict[str, str] | None = None):
+        self.status_code = status_code
+        self.headers = headers or {}
+
+
+@contextmanager
+def _mock_outbound_webhook(handler):
+    """Intercept only outbound HTTPS Teams webhook POSTs, leaving TestClient HTTP calls untouched."""
+    orig_post = httpx.Client.post
+    recorded = []
+
+    def wrapped_post(self, url, *args, **kwargs):
+        if str(url).startswith("https://"):
+            recorded.append((str(url), kwargs.get("json")))
+            return handler(str(url), kwargs.get("json"))
+        return orig_post(self, url, *args, **kwargs)
+
+    with patch.object(httpx.Client, "post", wrapped_post):
+        yield recorded
+
+
 def test_full_backend_e2e_wispr_import_guardrail_and_teams_webhook_failure_isolation(e2e_env):
     """End-to-end: Wispr import + duplicate detection + guardrail + Teams webhook failure isolation."""
-    from unittest.mock import patch
-    import httpx
-
     # 1. Input guardrail blocks prompt injection before creating a meeting
     inj = client.post("/api/v1/meetings", json={
         "title": "Prompt Injection",
@@ -431,12 +455,7 @@ def test_full_backend_e2e_wispr_import_guardrail_and_teams_webhook_failure_isola
         "webhook_url": "https://prod-12.westus.logic.azure.com/workflows/e2e/triggers/manual/paths/invoke",
     }).json()
 
-    class _FakeResp:
-        def __init__(self, status_code, headers=None):
-            self.status_code = status_code
-            self.headers = headers or {}
-
-    with patch.object(httpx.Client, "post", lambda self, url, **kw: _FakeResp(500)):
+    with _mock_outbound_webhook(lambda _url, _body: _FakeWebhookResponse(500)):
         fail_post = client.post(
             f"/api/v1/meetings/{meeting_id}/teams-post",
             json={"team_id": ch["team_id"], "channel_id": ch["channel_id"]},
@@ -449,10 +468,8 @@ def test_full_backend_e2e_wispr_import_guardrail_and_teams_webhook_failure_isola
     assert len(after_fail["results"]) == 1 and after_fail["results"][0]["outcome"] == "success"
 
     # 4. Retry Teams webhook post succeeds and survives simulated restart
-    with patch.object(
-        httpx.Client,
-        "post",
-        lambda self, url, **kw: _FakeResp(202, headers={"x-ms-workflow-run-id": "run-e2e-77"}),
+    with _mock_outbound_webhook(
+        lambda _url, _body: _FakeWebhookResponse(202, headers={"x-ms-workflow-run-id": "run-e2e-77"})
     ):
         ok_post = client.post(
             f"/api/v1/meetings/{meeting_id}/teams-post",
@@ -470,19 +487,11 @@ def test_full_backend_e2e_wispr_import_guardrail_and_teams_webhook_failure_isola
 
 def test_full_backend_e2e_zero_action_and_all_rejected_with_teams_post(e2e_env):
     """End-to-end: zero-action and all-rejected meetings still allow independent Teams webhook posting."""
-    from unittest.mock import patch
-    import httpx
-
     ch = client.post("/api/v1/teams/channels", json={
         "team_name": "DARN",
         "channel_name": "Minutes of Meetings",
         "webhook_url": "https://prod-12.westus.logic.azure.com/workflows/e2e2/triggers/manual/paths/invoke",
     }).json()
-
-    class _FakeResp:
-        def __init__(self, status_code, headers=None):
-            self.status_code = status_code
-            self.headers = headers or {}
 
     # 1. Zero-action meeting
     e2e_env.install_llm({
@@ -496,10 +505,8 @@ def test_full_backend_e2e_zero_action_and_all_rejected_with_teams_post(e2e_env):
     }).json()["meeting_id"]
     assert detail(client, m_zero)["actions"] == []
 
-    with patch.object(
-        httpx.Client,
-        "post",
-        lambda self, url, **kw: _FakeResp(202, headers={"x-ms-workflow-run-id": "run-zero-1"}),
+    with _mock_outbound_webhook(
+        lambda _url, _body: _FakeWebhookResponse(202, headers={"x-ms-workflow-run-id": "run-zero-1"})
     ):
         p1 = client.post(
             f"/api/v1/meetings/{m_zero}/teams-post",
@@ -531,10 +538,8 @@ def test_full_backend_e2e_zero_action_and_all_rejected_with_teams_post(e2e_env):
     write_calls = [c for c in e2e_env.transport.call_history if c[0] != "jira_search"]
     assert write_calls == []
 
-    with patch.object(
-        httpx.Client,
-        "post",
-        lambda self, url, **kw: _FakeResp(202, headers={"x-ms-workflow-run-id": "run-rej-1"}),
+    with _mock_outbound_webhook(
+        lambda _url, _body: _FakeWebhookResponse(202, headers={"x-ms-workflow-run-id": "run-rej-1"})
     ):
         p2 = client.post(
             f"/api/v1/meetings/{m_rej}/teams-post",
@@ -542,3 +547,132 @@ def test_full_backend_e2e_zero_action_and_all_rejected_with_teams_post(e2e_env):
         )
         assert p2.status_code == 200
         assert p2.json()["message_id"] == "run-rej-1"
+
+
+def test_full_backend_e2e_prd_v1_2_wispr_routes_retry_and_default_teams_replay(e2e_env):
+    """End-to-end PRD v1.2: Wispr API import -> duplicate flag -> retry -> roster/tickets -> default Teams replay."""
+
+    class _FakeWisprTransport:
+        async def call_tool(self, name, arguments):
+            if "list" in name:
+                return {
+                    "notes": [{
+                        "id": "wn-e2e-42",
+                        "title": "Sprint 6 Planning",
+                        "date": "2026-12-16",
+                        "duration_seconds": 1200,
+                    }]
+                }
+            return {
+                "note": {
+                    "note_id": arguments.get("note_id") or arguments.get("meeting_id") or "wn-e2e-42",
+                    "title": "Sprint 6 Planning",
+                    "date": "2026-12-16",
+                    "summary": "Nishi will build the history filter endpoint next.",
+                    "duration_seconds": 1200,
+                }
+            }
+
+    wispr_client = WisprMcpClient(
+        config=WisprConfig(),
+        db=store.get_db(),
+        transport=_FakeWisprTransport(),
+    )
+    wispr_client.save_tokens({"access_token": "wispr-e2e-tok", "expires_in": 3600}, connected_account="dakshya@team.edu")
+    app.dependency_overrides[get_wispr_client] = lambda: wispr_client
+
+    try:
+        # 1. Configure default Teams channel and inspect unified /integrations + project roster
+        ch = client.post("/api/v1/teams/channels", json={
+            "team_name": "DARN",
+            "channel_name": "Minutes of Meetings",
+            "webhook_url": "https://prod-99.westus.logic.azure.com/workflows/default/triggers/manual/paths/invoke",
+        }).json()
+        assert client.put("/api/v1/projects/TEST/teams-channel", json={
+            "team_id": ch["team_id"],
+            "channel_id": ch["channel_id"],
+        }).status_code == 200
+
+        integrations = client.get("/api/v1/integrations").json()
+        assert integrations["wispr_flow"]["connected"] is True
+        assert integrations["microsoft_teams"]["connected"] is True
+        assert len(integrations["project_teams_defaults"]) == 1
+        assert "Nishi Kasat" in client.get("/api/v1/projects/TEST/roster").json()
+
+        # 2. Fetch Wispr dropdown & single note before import
+        notes_res = client.get("/api/v1/wispr/notes")
+        assert notes_res.status_code == 200
+        assert notes_res.json()["notes"][0]["already_imported"] is False
+        note_detail = client.get("/api/v1/wispr/notes/wn-e2e-42").json()
+        assert note_detail["already_imported"] is False
+
+        # 3. Initial submission fails when every model errors -> retry recovers cleanly with meeting_type + v5
+        e2e_env.install_llm({
+            MAIN_MODEL: LLMError("groq 503", status=503),
+            BACKUP_MODEL: LLMError("groq 503", status=503),
+            "ollama:qwen2.5:7b": LLMError("ollama offline"),
+        })
+        sub = client.post("/api/v1/meetings", json={
+            "title": note_detail["title"],
+            "meeting_type": "sprint_planning",
+            "meeting_date": note_detail["date"],
+            "project_key": "TEST",
+            "source": "wispr_flow",
+            "source_note_id": note_detail["note_id"],
+            "transcript": note_detail["summary"],
+        })
+        assert sub.status_code == 202
+        meeting_id = sub.json()["meeting_id"]
+        assert detail(client, meeting_id)["status"] == "failed"
+
+        # Wispr API now flags duplicate import for the same note ID
+        reimport_check = client.get("/api/v1/wispr/notes/wn-e2e-42").json()
+        assert reimport_check["already_imported"] is True
+        assert reimport_check["already_imported_meeting_id"] == meeting_id
+
+        # Swap in working LLM and retry failed meeting
+        e2e_env.install_llm({
+            MAIN_MODEL: ChatResult(content=json.dumps({
+                "actions": [{
+                    "evidence": "Nishi will build the history filter endpoint next.",
+                    "type": "create",
+                    "summary": "Build history filter endpoint",
+                    "assignee": "Nishi",
+                }]
+            }), seconds=0.05, mode="json"),
+        })
+        retry_resp = client.post(f"/api/v1/meetings/{meeting_id}/retry")
+        assert retry_resp.status_code == 202
+        ready_detail = detail(client, meeting_id)
+        assert ready_detail["status"] == "ready"
+        assert "Meeting type: sprint planning" in e2e_env.llm_calls[-1][2][0]["content"]
+
+        # 4. Eligible tickets endpoint excludes Done (TEST-99) and approve/apply succeeds
+        eligible_keys = [t["key"] for t in client.get(f"/api/v1/meetings/{meeting_id}/tickets").json()]
+        assert eligible_keys == ["TEST-10", "TEST-11", "TEST-12"]
+        act_id = ready_detail["actions"][0]["id"]
+        assert client.post(f"/api/v1/actions/{act_id}/approve").status_code == 200
+        assert client.post(f"/api/v1/meetings/{meeting_id}/apply").json()["applied_count"] == 1
+
+        # 5. Post minutes using saved project default & verify second post replays cleanly with 0 extra webhooks
+        with _mock_outbound_webhook(
+            lambda _url, _body: _FakeWebhookResponse(202, headers={"x-ms-workflow-run-id": "run-default-1"})
+        ) as sent_calls:
+            p_first = client.post(
+                f"/api/v1/meetings/{meeting_id}/teams-post",
+                json={"team_id": ch["team_id"], "channel_id": ch["channel_id"]},
+            )
+            assert p_first.status_code == 200
+            assert p_first.json()["already_posted"] is False
+            p_second = client.post(
+                f"/api/v1/meetings/{meeting_id}/teams-post",
+                json={"team_id": ch["team_id"], "channel_id": ch["channel_id"]},
+            )
+            assert p_second.status_code == 200
+            assert p_second.json()["already_posted"] is True
+            assert p_second.json()["message_id"] == "run-default-1"
+            assert len(sent_calls) == 1
+            card_text = sent_calls[0][1]["attachments"][0]["content"]["body"][2]["text"]
+            assert card_text == note_detail["summary"]
+    finally:
+        app.dependency_overrides.pop(get_wispr_client, None)
