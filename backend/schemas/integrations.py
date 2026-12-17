@@ -90,3 +90,18 @@ class TeamsPostResponse(BaseModel):
     status: Literal["sending", "sent", "unconfirmed", "failed"] = "sent"
     safe_error_code: Optional[str] = None
     already_posted: bool = False
+
+
+class TeamsChannelTestResponse(BaseModel):
+    """Result of POST /teams/channels/{channel_id}/test (PM-150). No post record is kept."""
+    ok: bool
+    channel_id: str
+    status: Literal["sent"] = "sent"
+    message_id: Optional[str] = None
+
+
+class TeamsPreviewResponse(BaseModel):
+    """Exact text of the card that POST /meetings/{id}/teams-post would send."""
+    meeting_id: str
+    text: str
+    shortened: bool = False

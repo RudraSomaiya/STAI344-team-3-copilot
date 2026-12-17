@@ -1,11 +1,16 @@
 """Teams Workflows Webhook & Minutes Posting Routes (PRD v1.2 §9.3, §9.5, §11.2)."""
 
+import logging
 from typing import List
 
 from fastapi import APIRouter, HTTPException
 
 from backend import store
-from backend.integrations.teams_client import TeamsClientError, validate_webhook_url
+from backend.integrations.teams_client import (
+    SHORTENED_NOTE,
+    TeamsClientError,
+    validate_webhook_url,
+)
 from backend.rules import get_allowed_projects
 from backend.schemas.integrations import (
     ChannelSummary,
@@ -14,8 +19,10 @@ from backend.schemas.integrations import (
     TeamsChannelCreateRequest,
     TeamsChannelDeleteResponse,
     TeamsChannelItem,
+    TeamsChannelTestResponse,
     TeamsPostRequest,
     TeamsPostResponse,
+    TeamsPreviewResponse,
     TeamSummary,
 )
 from backend.services.teams_gateway import (
@@ -26,6 +33,7 @@ from backend.services.teams_gateway import (
 )
 
 router = APIRouter(tags=["teams"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("/teams/channels", response_model=TeamsChannelItem, status_code=201)
@@ -70,6 +78,53 @@ def delete_teams_channel(channel_id: str):
         deleted=True,
         channel_id=channel_id,
         message="Teams channel removed.",
+    )
+
+
+@router.post("/teams/channels/{channel_id}/test", response_model=TeamsChannelTestResponse)
+def test_teams_channel(channel_id: str):
+    """Send a small [TEST] card to a saved channel to check its webhook still works.
+
+    Writes no teams_posts record, so it never affects a meeting's post.
+    """
+    db = store.get_db()
+    channel_rec = db.get_teams_channel(channel_id)
+    webhook_url = db.get_teams_channel_webhook_url(channel_id) if channel_rec else None
+    if channel_rec is None or not webhook_url:
+        raise HTTPException(
+            404,
+            detail={"code": "TEAMS_CHANNEL_NOT_FOUND", "message": "Teams channel not found."},
+        )
+    client = get_teams_client()
+    try:
+        posted = client.post_webhook_card(
+            webhook_url, client.format_test_card(channel_rec.team_name, channel_rec.channel_name)
+        )
+    except TeamsClientError as exc:
+        raise map_teams_error(exc)
+    return TeamsChannelTestResponse(
+        ok=True, channel_id=channel_rec.channel_id, message_id=posted.get("message_id")
+    )
+
+
+@router.get("/meetings/{meeting_id}/teams-preview", response_model=TeamsPreviewResponse)
+def preview_meeting_minutes(meeting_id: str):
+    """Exact text of the card that posting this meeting would send (PRD v1.2 §11.2)."""
+    meeting = store.get_db().get_meeting(meeting_id)
+    if meeting is None:
+        raise HTTPException(
+            404,
+            detail={"code": "MEETING_NOT_FOUND", "message": "Meeting not found"},
+        )
+    text = get_teams_client().format_preview(
+        title=meeting.title,
+        meeting_type=meeting.meeting_type,
+        meeting_date=meeting.meeting_date,
+        project_key=meeting.project_key,
+        summary=meeting.transcript,
+    )
+    return TeamsPreviewResponse(
+        meeting_id=meeting_id, text=text, shortened=text.endswith(SHORTENED_NOTE)
     )
 
 
@@ -146,8 +201,26 @@ def post_meeting_to_teams(meeting_id: str, body: TeamsPostRequest):
             },
         )
 
-    existing = db.get_teams_post(meeting_id, body.channel_id)
-    if existing is not None:
+    webhook_url = db.get_teams_channel_webhook_url(body.channel_id)
+    if not webhook_url:
+        raise HTTPException(
+            404,
+            detail={
+                "code": "TEAMS_CHANNEL_NOT_FOUND",
+                "message": "Webhook configuration for this channel is missing.",
+            },
+        )
+
+    # One atomic statement decides who may post, so two requests can never both send.
+    team_id = body.team_id or channel_rec.team_id
+    claimed, existing = db.claim_teams_post(
+        meeting_id=meeting_id,
+        team_id=team_id,
+        channel_id=channel_rec.channel_id,
+        allow_unconfirmed=body.confirm_retry,
+        posted_by="webhook",
+    )
+    if not claimed:
         if existing.status == "sent":
             return TeamsPostResponse(
                 id=existing.id,
@@ -162,41 +235,21 @@ def post_meeting_to_teams(meeting_id: str, body: TeamsPostRequest):
                 safe_error_code=existing.safe_error_code,
                 already_posted=True,
             )
-        if existing.status == "sending":
-            raise HTTPException(
-                409,
-                detail={
-                    "code": "TEAMS_POST_IN_PROGRESS",
-                    "message": "A Teams post for this meeting and channel is already in progress.",
-                },
-            )
-        if existing.status == "unconfirmed" and not body.confirm_retry:
+        if existing.status == "unconfirmed":
             raise HTTPException(
                 409,
                 detail={
                     "code": "TEAMS_POST_UNCONFIRMED",
-                    "message": "A previous Teams post timed out and may have been delivered. Check the channel and confirm before retrying.",
+                    "message": "A previous Teams post timed out or was interrupted and may have been delivered. Check the channel and confirm before retrying.",
                 },
             )
-
-    webhook_url = db.get_teams_channel_webhook_url(body.channel_id)
-    if not webhook_url:
         raise HTTPException(
-            404,
+            409,
             detail={
-                "code": "TEAMS_CHANNEL_NOT_FOUND",
-                "message": "Webhook configuration for this channel is missing.",
+                "code": "TEAMS_POST_IN_PROGRESS",
+                "message": "A Teams post for this meeting and channel is already in progress.",
             },
         )
-
-    team_id = body.team_id or channel_rec.team_id
-    db.save_teams_post(
-        meeting_id=meeting_id,
-        team_id=team_id,
-        channel_id=channel_rec.channel_id,
-        posted_by="webhook",
-        status="sending",
-    )
 
     client = get_teams_client()
     card = client.format_adaptive_card(
@@ -221,6 +274,21 @@ def post_meeting_to_teams(meeting_id: str, body: TeamsPostRequest):
             details=exc.message,
         )
         raise map_teams_error(exc)
+    except Exception as exc:
+        # Never leave the record in 'sending': that would block every later post.
+        logger.exception("Unexpected error while posting minutes to Teams")
+        db.save_teams_post(
+            meeting_id=meeting_id,
+            team_id=team_id,
+            channel_id=channel_rec.channel_id,
+            posted_by="webhook",
+            status="failed",
+            safe_error_code="TEAMS_POST_FAILED",
+            details="Unexpected error while posting.",
+        )
+        raise map_teams_error(TeamsClientError(
+            "TEAMS_POST_FAILED", "Posting to Microsoft Teams failed. Copy minutes still works.",
+        )) from exc
 
     rec = db.save_teams_post(
         meeting_id=meeting_id,

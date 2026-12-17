@@ -55,8 +55,10 @@ def register_error_handling(app: FastAPI) -> None:
     async def http_error(request: Request, exc: StarletteHTTPException):
         code = CODES.get(exc.status_code, "ERROR")
         if isinstance(exc.detail, dict) and "code" in exc.detail:  # a route chose its own code
+            extra = exc.detail.get("details")
+            details = extra if isinstance(extra, list) else ([extra] if extra else None)
             return _error(request, exc.status_code, str(exc.detail["code"]),
-                          str(exc.detail.get("message", "")))
+                          str(exc.detail.get("message", "")), details)
         if isinstance(exc.detail, list):
             return _error(request, exc.status_code, code, "Validation failed", exc.detail)
         return _error(request, exc.status_code, code, str(exc.detail))

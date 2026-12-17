@@ -483,6 +483,66 @@ class DarnDatabase:
             raise RuntimeError(f"Failed to retrieve saved Teams post for {meeting_id}/{channel_id}")
         return rec
 
+    def claim_teams_post(
+        self,
+        meeting_id: str,
+        team_id: str,
+        channel_id: str,
+        allow_unconfirmed: bool = False,
+        posted_by: Optional[str] = None,
+        stale_after_s: int = 120,
+    ) -> "tuple[bool, TeamsPostRecord]":
+        """Atomically take the right to post one meeting to one channel (PRD v1.2 §11.2).
+
+        Returns (claimed, record). claimed is True only for the caller whose statement
+        moved the row to 'sending', so two requests at once can never both post.
+        A row stuck in 'sending' longer than stale_after_s (crash or restart mid-post)
+        becomes 'unconfirmed': it may have been delivered, so it is never re-sent
+        without the user's confirmation.
+        """
+        mid, cid = meeting_id.strip(), channel_id.strip()
+        now = datetime.now(timezone.utc)
+        cutoff = datetime.fromtimestamp(now.timestamp() - stale_after_s, tz=timezone.utc).isoformat()
+        with get_db_connection(self.db_path) as conn:
+            conn.execute(
+                """
+                UPDATE teams_posts
+                SET status = 'unconfirmed', safe_error_code = 'TEAMS_POST_STALE'
+                WHERE meeting_id = ? AND channel_id = ? AND status = 'sending' AND posted_at < ?
+                """,
+                (mid, cid, cutoff),
+            )
+            cur = conn.execute(
+                """
+                INSERT INTO teams_posts (
+                    id, meeting_id, team_id, channel_id, message_id,
+                    web_url, posted_by, posted_at, status, safe_error_code, details
+                )
+                VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, 'sending', NULL, NULL)
+                ON CONFLICT(meeting_id, channel_id) DO UPDATE SET
+                    team_id = excluded.team_id,
+                    message_id = NULL,
+                    web_url = NULL,
+                    posted_by = excluded.posted_by,
+                    posted_at = excluded.posted_at,
+                    status = 'sending',
+                    safe_error_code = NULL,
+                    details = NULL
+                WHERE teams_posts.status = 'failed'
+                   OR (teams_posts.status = 'unconfirmed' AND ?)
+                """,
+                (
+                    f"tpost_{uuid.uuid4().hex[:12]}", mid, team_id.strip(), cid,
+                    posted_by, now.isoformat(), 1 if allow_unconfirmed else 0,
+                ),
+            )
+            claimed = cur.rowcount == 1
+
+        rec = self.get_teams_post(mid, cid)
+        if rec is None:
+            raise RuntimeError(f"Failed to retrieve Teams post for {mid}/{cid}")
+        return claimed, rec
+
     def get_teams_post(self, meeting_id: str, channel_id: str) -> Optional[TeamsPostRecord]:
         """Fetch an existing Teams post record for a given meeting and channel."""
         with get_db_connection(self.db_path) as conn:
