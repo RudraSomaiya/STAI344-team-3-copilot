@@ -111,15 +111,34 @@ export const ResultsPage: React.FC = () => {
     };
   }, [activeProjectKey]);
 
+  // Exact card text from the backend (PM-150); the local formatter is only a fallback.
+  const [backendPreview, setBackendPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!result || !id) return;
+    let ignore = false;
+    analysisService
+      .getTeamsPreview(id)
+      .then((text) => {
+        if (!ignore) setBackendPreview(text);
+      })
+      .catch(() => {
+        if (!ignore) setBackendPreview(null);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [result, id]);
+
   const previewMessage = useMemo(() => {
     if (!result) return '';
+    if (backendPreview) return backendPreview;
     return formatTeamsMinutesMessage({
       title: result.meetingTitle,
       meetingType: result.meetingType,
       meetingDate: result.meetingDate,
       summary: result.transcript,
     });
-  }, [result]);
+  }, [result, backendPreview]);
 
   const handleCopyMinutes = async () => {
     if (!previewMessage) return;

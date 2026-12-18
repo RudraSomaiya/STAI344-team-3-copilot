@@ -328,6 +328,13 @@ export interface ProjectRosterMember {
   initials: string;
 }
 
+/** Result of sending a [TEST] card to a saved Teams channel (PM-150). */
+export interface TeamsChannelTestResult {
+  ok: boolean;
+  channelId: string;
+  messageId?: string;
+}
+
 export interface TeamsPostInfo {
   id?: string;
   meetingId: string;

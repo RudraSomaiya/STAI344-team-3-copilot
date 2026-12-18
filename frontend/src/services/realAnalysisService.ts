@@ -43,6 +43,7 @@ import type {
   ShellConnectionStatus,
   TargetStatus,
   TeamsChannel,
+  TeamsChannelTestResult,
   TeamsPostInfo,
   TeamsTeam,
   TeamsWebhookChannel,
@@ -428,6 +429,28 @@ class RealAnalysisService {
       `/api/v1/teams/channels/${encodeURIComponent(channelId)}`,
       { method: 'DELETE' },
     );
+  }
+
+  /** Sends a small [TEST] card to a saved channel (PM-150). Keeps no post record. */
+  async testTeamsWebhookChannel(channelId: string): Promise<TeamsChannelTestResult> {
+    const dto = await apiRequest<{ ok: boolean; channel_id: string; message_id?: string | null }>(
+      `/api/v1/teams/channels/${encodeURIComponent(channelId)}/test`,
+      { method: 'POST', timeoutMs: 30000 },
+    );
+    return { ok: dto.ok, channelId: dto.channel_id, messageId: dto.message_id ?? undefined };
+  }
+
+  /** Exact text of the card the backend would post, or null if the route is unavailable. */
+  async getTeamsPreview(meetingId: string, signal?: AbortSignal): Promise<string | null> {
+    try {
+      const dto = await apiRequest<{ text: string }>(
+        `/api/v1/meetings/${encodeURIComponent(meetingId)}/teams-preview`,
+        { signal },
+      );
+      return dto.text;
+    } catch {
+      return null;
+    }
   }
 
   async listTeamsTeams(signal?: AbortSignal): Promise<TeamsTeam[]> {

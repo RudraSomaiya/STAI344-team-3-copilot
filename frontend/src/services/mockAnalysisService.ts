@@ -18,6 +18,7 @@ import type {
   ShellConnectionStatus,
   TargetStatus,
   TeamsChannel,
+  TeamsChannelTestResult,
   TeamsPostInfo,
   TeamsTeam,
   WisprNoteDetail,
@@ -1017,6 +1018,17 @@ class MockAnalysisService {
 
   async deleteTeamsWebhookChannel(channelId: string) {
     return { deleted: true, channel_id: channelId, message: 'Teams channel removed (Mock).' };
+  }
+
+  async testTeamsWebhookChannel(channelId: string): Promise<TeamsChannelTestResult> {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return { ok: true, channelId, messageId: 'mock-test-run' };
+  }
+
+  /** Mock mode has no backend preview; null makes the page use its local formatter. */
+  async getTeamsPreview(meetingId: string): Promise<string | null> {
+    void meetingId;
+    return null;
   }
 
   async postMeetingToTeams(

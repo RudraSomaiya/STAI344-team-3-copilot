@@ -34,6 +34,8 @@ Version 0: the starter pack, unchanged. It is a small chat page that sends your 
     python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
     ```
 
+    To check the Teams webhook in `.env` without the frontend, run `python -m backend.teams_smoke`. It posts one `[TEST]` card to the channel. Settings also has a **Send test** button for each saved channel.
+
 2. **Frontend (React + Vite):**
 
     ```powershell
